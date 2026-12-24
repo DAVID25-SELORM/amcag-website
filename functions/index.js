@@ -19,8 +19,9 @@ const GREATER_ACCRA_HUBTEL_API_KEY = String(process.env.GREATER_ACCRA_HUBTEL_API
 const HUBTEL_WEBHOOK_SECRET = String(process.env.HUBTEL_WEBHOOK_SECRET || "").trim();
 // Static egress IP (34.9.123.89) via Cloud NAT: Hubtel only accepts whitelisted IPs for Receive Money and status checks
 const HUBTEL_STATIC_EGRESS = {
-  vpcConnector: "amcag-connector",
-  vpcConnectorEgressSettings: "ALL_TRAFFIC"
+  // Direct VPC egress: no always-on connector VMs. Cloud NAT on the default network supplies the IP.
+  networkInterface: {network: "default", subnetwork: "default"},
+  vpcEgress: "ALL_TRAFFIC"
 };
 
 const HUBTEL_SECRET_NAMES = [
