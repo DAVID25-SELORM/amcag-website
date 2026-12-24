@@ -439,21 +439,11 @@ service cloud.firestore {
         (hasRole('regional_executive') && resource.data.region == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.region)
       );
 
-      allow create: if isAuthenticated() &&
-        hasVerifiedEmail() &&
-        request.resource.data.memberUid == request.auth.uid &&
-        request.resource.data.email == request.auth.token.email &&
-        request.resource.data.eventId == 'agm-2026' &&
-        request.resource.data.paymentStatus == 'pending';
+      // AGM 2026 registration is closed: no new or member-edited registrations.
+      // Executives can still verify payments on existing records.
+      allow create: if false;
 
       allow update: if isAuthenticated() && (
-        (
-          resource.data.memberUid == request.auth.uid &&
-          resource.data.paymentStatus == 'pending' &&
-          request.resource.data.memberUid == request.auth.uid &&
-          request.resource.data.email == request.auth.token.email &&
-          request.resource.data.paymentStatus == resource.data.paymentStatus
-        ) ||
         hasAnyRole(['super_admin', 'national_executive']) ||
         (hasRole('regional_executive') && resource.data.region == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.region)
       );
@@ -499,21 +489,11 @@ service cloud.firestore {
         (hasRole('regional_executive') && resource.data.region == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.region)
       );
 
-      allow create: if isAuthenticated() &&
-        hasVerifiedEmail() &&
-        request.resource.data.memberUid == request.auth.uid &&
-        request.resource.data.email == request.auth.token.email &&
-        request.resource.data.eventId == 'agm-2026' &&
-        request.resource.data.paymentStatus == 'pending';
+      // AGM 2026 registration is closed: no new or member-edited registrations.
+      // Executives can still verify payments on existing records.
+      allow create: if false;
 
       allow update: if isAuthenticated() && (
-        (
-          resource.data.memberUid == request.auth.uid &&
-          resource.data.paymentStatus == 'pending' &&
-          request.resource.data.memberUid == request.auth.uid &&
-          request.resource.data.email == request.auth.token.email &&
-          request.resource.data.paymentStatus == resource.data.paymentStatus
-        ) ||
         hasAnyRole(['super_admin', 'national_executive']) ||
         (hasRole('regional_executive') && resource.data.region == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.region)
       );

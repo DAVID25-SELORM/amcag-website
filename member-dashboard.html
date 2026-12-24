@@ -14,11 +14,12 @@
   <script src="/js/nav-premium.js?v=20261123-nav1" defer></script>
   <link rel="stylesheet" href="/css/animations.css">
   <link rel="stylesheet" href="/css/dark-mode.css">
+  <link rel="stylesheet" href="/css/member-dashboard.css?v=20261224-glass">
   
   <!-- Google Fonts -->
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
-<body>
+<body class="dashboard-layout md-glass">
   <!-- ===== NAVBAR START ===== -->
   <nav class="navbar">
     <div class="navbar-container">
@@ -40,224 +41,110 @@
   </nav>
   <!-- ===== NAVBAR END ===== -->
 
-  <!-- ===== DASHBOARD HEADER START ===== -->
-  <section class="section-sm bg-surface">
-    <div class="container">
-      <div class="flex-between">
+  <div class="dashboard-container">
+    <aside class="dashboard-sidebar">
+      <nav class="dashboard-nav" aria-label="Member menu"></nav>
+    </aside>
+
+    <main class="dashboard-content">
+      <header class="md-head">
         <div>
-          <h1 style="font-family: var(--font-display); font-size: var(--text-4xl); font-weight: var(--font-bold); margin-bottom: var(--space-1);">
-            Welcome back, <span data-user-name>Member</span>
-          </h1>
-          <p style="color: var(--text-secondary); font-size: var(--text-lg);">
-            Member Dashboard
-          </p>
+          <h1><span id="md-greeting">Welcome back</span>, <span data-user-name>Member</span></h1>
+          <p id="md-date"></p>
         </div>
-        <div>
-          <span class="badge badge-success" id="member-status-badge" style="visibility:hidden">Active Member</span>
-        </div>
-      </div>
-    </div>
-  </section>
-  <!-- ===== DASHBOARD HEADER END ===== -->
+        <span class="badge badge-success" id="member-status-badge" style="visibility:hidden">Active Member</span>
+      </header>
 
-  <!-- ===== MAIN DASHBOARD START ===== -->
-  <section class="section">
-    <div class="container">
+      <section class="md-top">
+        <div class="md-hero">
+          <div>
+            <h2 id="md-dues-title">Checking your dues…</h2>
+            <p id="md-dues-text">One moment.</p>
+            <div class="md-btns">
+              <a href="/member-dashboard/dues-payment.html">Pay dues</a>
+              <a href="/member-dashboard/daily-question.html">Today's question</a>
+            </div>
+          </div>
+          <div class="md-ring" id="md-ring">
+            <div><b id="md-ring-value">–</b><span id="md-ring-label">months paid</span></div>
+          </div>
+        </div>
 
-      <!-- AGM Banner -->
-      <div id="agm-banner" style="background: linear-gradient(135deg, #1a73e8 0%, #0d47a1 100%); border-radius: var(--radius-xl); padding: 1.25rem 1.5rem; margin-bottom: 1.75rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; color: white;">
-        <div>
-          <div style="font-size: 0.7rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.8; margin-bottom: 0.25rem;">Upcoming Event</div>
-          <div style="font-size: 1.1rem; font-weight: 700; margin-bottom: 0.2rem;">AMCAG Annual General Meeting 2026</div>
-          <div style="font-size: 0.85rem; opacity: 0.9;">📅 10th – 11th July 2026 &nbsp;|&nbsp; 📍 PCG Hall, Koforidua &nbsp;|&nbsp; <span id="agm-countdown" style="font-weight:600;"></span></div>
+        <div class="md-card">
+          <div class="md-today">
+            <b id="md-day"></b>
+            <div><strong id="md-weekday"></strong><small id="md-month"></small></div>
+          </div>
+          <div class="md-week" id="md-week"></div>
+          <div id="md-dues-item"></div>
+          <div id="md-renewal-item"></div>
+          <div id="events-list"><p class="md-empty md-box">Loading events…</p></div>
         </div>
-        <div style="display: flex; gap: 0.6rem; flex-shrink: 0; flex-wrap: wrap; align-items: center;">
-          <span id="agm-reg-badge" style="display:none; background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.4); border-radius: 20px; padding: 0.25rem 0.75rem; font-size: 0.78rem; font-weight: 600;"></span>
-          <a href="/member-dashboard/agm-registration.html" style="background: white; color: #1a73e8; border-radius: var(--radius-md); padding: 0.5rem 1.25rem; font-weight: 700; font-size: 0.85rem; text-decoration: none; white-space: nowrap;">Register / RSVP →</a>
-        </div>
-      </div>
+      </section>
 
-      <!-- Quick Stats -->
-      <div class="grid grid-4 mb-6">
-        <div class="stat-card">
-          <div class="stat-icon">📜</div>
-          <div class="stat-value" id="cert-count">0</div>
-          <div class="stat-label">Certificates</div>
-        </div>
-        
-        <div class="stat-card">
-          <div class="stat-icon">💰</div>
-          <div class="stat-value">GHS <span id="dues-paid">0</span></div>
-          <div class="stat-label">Dues Paid</div>
-        </div>
-        
-        <div class="stat-card">
-          <div class="stat-icon">📅</div>
-          <div class="stat-value" id="events-attended">0</div>
-          <div class="stat-label">Events Attended</div>
-        </div>
-        
-        <div class="stat-card">
-          <div class="stat-icon">⏰</div>
-          <div class="stat-value" id="member-since">2026</div>
-          <div class="stat-label">Member Since</div>
-        </div>
-      </div>
+      <section class="md-stats">
+        <div class="md-card md-stat"><i aria-hidden="true">📜</i><b id="cert-count">–</b><p>Certificates</p></div>
+        <div class="md-card md-stat"><i aria-hidden="true">💰</i><b>GHS <span id="dues-paid">–</span></b><p>Total payments made</p></div>
+        <div class="md-card md-stat solid"><i aria-hidden="true">🧮</i><b id="md-owed">–</b><p>Dues owed</p></div>
+        <div class="md-card md-stat"><i aria-hidden="true">⏰</i><b id="member-since">–</b><p>Member since</p></div>
+      </section>
 
-      <!-- Main Grid -->
-      <div class="grid grid-2" style="gap: var(--space-6); align-items: start;">
-        <!-- Left Column -->
-        <div class="flex-col gap-4">
-          <!-- Quick Actions -->
-          <div class="card">
-            <h3 class="card-title">Quick Actions</h3>
-            <div class="flex-col gap-2 mt-3">
-              <a href="/member-dashboard/regional-chat.html" class="btn btn-outline btn-block">💬 Chat &amp; Announcements</a>
-              <a href="/member-dashboard/dues-payment.html" class="btn btn-outline btn-block">💳 Pay Monthly Dues</a>
-              <a href="/member-dashboard/donate.html" class="btn btn-outline btn-block">💰 Make Donation</a>
-              <a href="/member-dashboard/my-donations.html" class="btn btn-outline btn-block">📊 My Donations</a>
-              <a href="/member-dashboard/meetings.html" class="btn btn-outline btn-block">📹 Join Meetings</a>
-              <a href="/member-dashboard/waiver-request.html" class="btn btn-outline btn-block">📝 Request Waiver</a>
-              <a href="/member-dashboard/daily-question.html" class="btn btn-outline btn-block">❓ Question of the Day</a>
-              <a href="/member-dashboard/registration-fee.html" class="btn btn-outline btn-block">💳 Registration Fee</a>
-              <a href="/member-dashboard/id-card.html" class="btn btn-outline btn-block">🪪 My ID Card</a>
-              <a href="/certificates.html" class="btn btn-outline btn-block">📜 View Certificates</a>
-              <a href="/profile.html" class="btn btn-outline btn-block">👤 Update Profile</a>
-              <a href="/member-dashboard/agm-registration.html" class="btn btn-primary btn-block">Register for AGM 2026</a>
-              <a href="/events.html" class="btn btn-outline btn-block">📅 Upcoming Events</a>
+      <section class="md-card">
+        <h2>Quick Actions</h2>
+        <div class="md-actions">
+          <a href="/member-dashboard/regional-chat.html"><i aria-hidden="true">💬</i>Chat &amp; Announcements</a>
+          <a href="/member-dashboard/dues-payment.html"><i aria-hidden="true">💳</i>Pay Monthly Dues</a>
+          <a href="/member-dashboard/donate.html"><i aria-hidden="true">💰</i>Make Donation</a>
+          <a href="/member-dashboard/my-donations.html"><i aria-hidden="true">📊</i>My Donations</a>
+          <a href="/member-dashboard/meetings.html"><i aria-hidden="true">📹</i>Join Meetings</a>
+          <a href="/member-dashboard/waiver-request.html"><i aria-hidden="true">📝</i>Request Waiver</a>
+          <a href="/member-dashboard/daily-question.html"><i aria-hidden="true">❓</i>Question of the Day</a>
+          <a href="/member-dashboard/registration-fee.html"><i aria-hidden="true">🧾</i>Registration Fee</a>
+          <a href="/member-dashboard/id-card.html"><i aria-hidden="true">🪪</i>My ID Card</a>
+          <a href="/certificates.html"><i aria-hidden="true">📜</i>View Certificates</a>
+          <a href="/profile.html"><i aria-hidden="true">👤</i>Update Profile</a>
+          <a href="/events.html"><i aria-hidden="true">📅</i>Upcoming Events</a>
+        </div>
+      </section>
+
+      <section class="md-bottom">
+        <div class="md-card">
+          <div class="md-title-row"><h2>Recent Payments</h2><a href="/payments.html">View all</a></div>
+          <div id="payments-list"><p class="md-empty">No payment history</p></div>
+        </div>
+
+        <div class="md-card">
+          <div class="md-title-row"><h2>My Certificates</h2><a href="/certificates.html">View all</a></div>
+          <div id="certificates-list"><p class="md-empty">No certificates yet</p></div>
+        </div>
+
+        <div class="md-card">
+          <div class="md-title-row"><h2>Membership</h2><a href="/profile.html">Edit profile</a></div>
+          <div class="md-line"><span>Member ID</span><span data-user-id>-</span></div>
+          <div class="md-line"><span>Region</span><span data-user-region>-</span></div>
+          <div class="md-line"><span>Employment</span><span class="badge" id="employment-status-badge">-</span></div>
+          <div class="md-line"><span>Email</span><span data-user-email>-</span></div>
+          <div class="md-line"><span>Renewal status</span><span class="badge" id="membership-status-badge">Checking...</span></div>
+          <div class="md-line" id="renewal-date-section" style="display: none;"><span>Renewal date</span><span id="renewal-date-display">-</span></div>
+          <div class="md-box" id="countdown-section" style="display: none;">
+            <div>Time until renewal</div>
+            <div id="countdown-display" style="font-size: var(--text-2xl); font-weight: var(--font-bold);">
+              <span id="days">0</span>d <span id="hours">0</span>h <span id="minutes">0</span>m
             </div>
           </div>
-          
-          <!-- Payment Status -->
-          <div class="card">
-            <h3 class="card-title">Payment Status</h3>
-            <div class="mt-3">
-              <div class="flex-between mb-2">
-                <span style="color: var(--text-secondary);">2026 Annual Dues</span>
-                <span class="badge badge-warning">Pending</span>
-              </div>
-              <div class="flex-between mb-3">
-                <span style="font-weight: var(--font-semibold);">Amount Due</span>
-                <span style="font-weight: var(--font-bold); color: var(--text-brand);">GHS 150</span>
-              </div>
-              <a href="/member-dashboard/dues-payment.html" class="btn btn-primary btn-block">Pay Now</a>
-            </div>
+          <div class="md-box" id="expired-section" style="display: none;">
+            <strong>⚠️ Membership Expired</strong><br>
+            <a href="/member-dashboard/dues-payment.html" class="btn btn-primary btn-sm mt-2">Renew Now</a>
           </div>
-          
-          <!-- Membership Renewal Status -->
-          <div class="card" id="renewal-status-card">
-            <h3 class="card-title">Membership Renewal</h3>
-            <div class="mt-3">
-              <div class="flex-between mb-2">
-                <span style="color: var(--text-secondary);">Status</span>
-                <span class="badge" id="membership-status-badge">Checking...</span>
-              </div>
-              <div class="flex-between mb-2" id="renewal-date-section" style="display: none;">
-                <span style="color: var(--text-secondary);">Renewal Date</span>
-                <span style="font-weight: var(--font-semibold);" id="renewal-date-display">-</span>
-              </div>
-              <div id="countdown-section" style="display: none; margin-top: var(--space-3); padding: var(--space-3); background: var(--color-primary-99); border-radius: var(--radius-md); text-align: center;">
-                <div style="font-size: var(--text-sm); color: var(--text-secondary); margin-bottom: var(--space-1);">Time Until Renewal</div>
-                <div id="countdown-display" style="font-size: var(--text-2xl); font-weight: var(--font-bold); color: var(--text-brand);">
-                  <span id="days">0</span>d <span id="hours">0</span>h <span id="minutes">0</span>m
-                </div>
-              </div>
-              <div id="expired-section" style="display: none; margin-top: var(--space-3); padding: var(--space-3); background: var(--color-error-99); border-radius: var(--radius-md); text-align: center;">
-                <div style="font-size: var(--text-sm); color: var(--color-error-40); font-weight: var(--font-semibold);">⚠️ Membership Expired</div>
-                <a href="/member-dashboard/dues-payment.html" class="btn btn-primary btn-sm mt-2">Renew Now</a>
-              </div>
-              <div id="pending-section" style="display: none; margin-top: var(--space-3); padding: var(--space-3); background: var(--color-warning-99); border-radius: var(--radius-md); text-align: center;">
-                <div style="font-size: var(--text-sm); color: var(--color-warning-40); font-weight: var(--font-semibold);">⏳ Payment Pending</div>
-                <p style="font-size: var(--text-xs); color: var(--text-secondary); margin-top: var(--space-1);">Complete payment to activate membership</p>
-                <a href="/member-dashboard/dues-payment.html" class="btn btn-warning btn-sm mt-2">Pay Now</a>
-              </div>
-            </div>
-          </div>
-          
-          <!-- Membership Info -->
-          <div class="card">
-            <h3 class="card-title">Membership Information</h3>
-            <div class="mt-3 flex-col gap-2">
-              <div class="flex-between">
-                <span style="color: var(--text-secondary);">Member ID</span>
-                <span style="font-weight: var(--font-medium);" data-user-id>-</span>
-              </div>
-              <div class="flex-between">
-                <span style="color: var(--text-secondary);">Region</span>
-                <span style="font-weight: var(--font-medium);" data-user-region>-</span>
-              </div>
-              <div class="flex-between">
-                <span style="color: var(--text-secondary);">Status</span>
-                <span class="badge badge-success">Active</span>
-              </div>
-              <div class="flex-between">
-                <span style="color: var(--text-secondary);">Employment</span>
-                <span class="badge" id="employment-status-badge">-</span>
-              </div>
-              <div class="flex-between">
-                <span style="color: var(--text-secondary);">Email</span>
-                <span style="font-weight: var(--font-medium); font-size: var(--text-sm);" data-user-email>-</span>
-              </div>
-            </div>
-            <a href="/profile.html" class="btn btn-outline btn-block mt-3">Edit Profile</a>
+          <div class="md-box" id="pending-section" style="display: none;">
+            <strong>⏳ Payment Pending</strong>
+            <p>Complete payment to activate membership</p>
+            <a href="/member-dashboard/dues-payment.html" class="btn btn-warning btn-sm mt-2">Pay Now</a>
           </div>
         </div>
-        
-        <!-- Right Column -->
-        <div class="flex-col gap-4">
-          <!-- My Certificates -->
-          <div class="card">
-            <div class="flex-between mb-3">
-              <h3 class="card-title" style="margin: 0;">My Certificates</h3>
-              <a href="/certificates.html" class="btn btn-sm btn-outline">View All</a>
-            </div>
-            <div id="certificates-list">
-              <div style="text-align: center; padding: var(--space-6); color: var(--text-secondary);">
-                <div style="font-size: var(--text-5xl); margin-bottom: var(--space-2);">📜</div>
-                <p>No certificates yet</p>
-              </div>
-            </div>
-          </div>
-          
-          <!-- Recent Payments -->
-          <div class="card">
-            <div class="flex-between mb-3">
-              <h3 class="card-title" style="margin: 0;">Recent Payments</h3>
-              <a href="/payments.html" class="btn btn-sm btn-outline">View All</a>
-            </div>
-            <div id="payments-list">
-              <div style="text-align: center; padding: var(--space-6); color: var(--text-secondary);">
-                <p>No payment history</p>
-              </div>
-            </div>
-          </div>
-          
-          <!-- Upcoming Events -->
-          <div class="card">
-            <div class="flex-between mb-3">
-              <h3 class="card-title" style="margin: 0;">Upcoming Events</h3>
-              <a href="/events.html" class="btn btn-sm btn-outline">View All</a>
-            </div>
-            <div id="events-list">
-              <div class="flex-col gap-2">
-                <div style="padding: var(--space-2); background: var(--color-primary-99); border-radius: var(--radius-md);">
-                  <div style="font-weight: var(--font-semibold); margin-bottom: 4px;">2026 Annual General Meeting</div>
-                  <div style="font-size: var(--text-sm); color: var(--text-secondary);">10th - 11th July, 2026 - Koforidua</div>
-                  <a href="/member-dashboard/agm-registration.html" class="btn btn-sm btn-primary mt-2">Register for AGM 2026</a>
-                </div>
-                
-                <div style="padding: var(--space-2); background: var(--color-secondary-99); border-radius: var(--radius-md);">
-                  <div style="font-weight: var(--font-semibold); margin-bottom: 4px;">Professional Workshop</div>
-                  <div style="font-size: var(--text-sm); color: var(--text-secondary);">March 22, 2026 • Kumasi</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-  <!-- ===== MAIN DASHBOARD END ===== -->
+      </section>
+    </main>
+  </div>
 
   <!-- Firebase & Modules -->
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
@@ -276,6 +163,7 @@
   
   <script>
     let dashboardLoaded = false;
+    renderToday();
     
     // Require authentication
     AuthModule.onAuthStateChanged(async (user) => {
@@ -317,21 +205,10 @@
           statusBadge.className = 'badge ' + (st === 'active' || st === 'approved' ? 'badge-success' : 'badge-warning');
           statusBadge.style.visibility = 'visible';
         }
-        // Load certificates
-        const certificates = await APIModule.Certificates.getByMember(user.uid);
-        document.getElementById('cert-count').textContent = certificates.length;
-        
-        // Load payments
-        const payments = await APIModule.Payments.getAll({ uid: user.uid });
-        const stats = await APIModule.Payments.getStats({ uid: user.uid });
-        document.getElementById('dues-paid').textContent = stats.totalAmount;
-        
         // Display member since
-        if (user.profile && user.profile.registrationDate) {
-          const regDate = UIModule.formatDate(user.profile.registrationDate, 'short');
-          document.getElementById('member-since').textContent = regDate.split('/')[2];
-        }
-        
+        const since = toDate(user.profile && user.profile.registrationDate);
+        if (since) document.getElementById('member-since').textContent = since.getFullYear();
+
         // Update UI elements
         if (user.profile) {
           const userIdElements = document.querySelectorAll('[data-user-id]');
@@ -352,59 +229,175 @@
           updateRenewalStatus(user.profile);
         }
         
-        // Render certificates if available
-        if (certificates.length > 0) {
-          renderCertificates(certificates.slice(0, 3));
-        }
-        
-        // Render payments if available
-        if (payments.length > 0) {
-          renderPayments(payments.slice(0, 3));
-        }
-        
       } catch (error) {
-        console.error('Error loading dashboard:', error);
-        UIModule.showAlert('Error loading dashboard data', 'error');
+        console.error('Error loading profile details:', error);
+      }
+
+      await Promise.all([loadCertificates(user), loadPayments(user), loadDues(user), loadEvents()]);
+    }
+
+    function esc(value) {
+      return String(value == null ? '' : value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function toDate(value) {
+      if (!value) return null;
+      const date = typeof value.toDate === 'function' ? value.toDate() : new Date(value);
+      return Number.isNaN(date.getTime()) ? null : date;
+    }
+
+    function shortDay(date) {
+      return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+    }
+
+    function calendarItem(kind, date, text) {
+      return `<div class="md-item ${kind}"><time>${esc(shortDay(date))}</time><div>${esc(text)}</div></div>`;
+    }
+
+    function renderToday() {
+      const now = new Date();
+      const hour = now.getHours();
+      document.getElementById('md-greeting').textContent = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+      document.getElementById('md-date').textContent = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+      document.getElementById('md-day').textContent = now.getDate();
+      document.getElementById('md-weekday').textContent = now.toLocaleDateString('en-GB', { weekday: 'long' });
+      document.getElementById('md-month').textContent = now.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+      const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+      document.getElementById('md-week').innerHTML = ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((letter, i) => {
+        const day = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+        return `<span${day.toDateString() === now.toDateString() ? ' class="now"' : ''}><small>${letter}</small>${day.getDate()}</span>`;
+      }).join('');
+    }
+
+    async function loadCertificates(user) {
+      try {
+        const certificates = await APIModule.Certificates.getByMember(user.uid);
+        document.getElementById('cert-count').textContent = certificates.length;
+        if (certificates.length > 0) renderCertificates(certificates.slice(0, 3));
+      } catch (error) {
+        console.error('Error loading certificates:', error);
+        document.getElementById('certificates-list').innerHTML = '<p class="md-empty">Certificates could not be loaded.</p>';
       }
     }
-    
+
+    async function loadPayments(user) {
+      try {
+        const payments = await APIModule.Payments.getAll({ uid: user.uid });
+        const stats = await APIModule.Payments.getStats({ uid: user.uid });
+        document.getElementById('dues-paid').textContent = stats.totalAmount;
+        if (payments.length > 0) renderPayments(payments.slice(0, 3));
+      } catch (error) {
+        console.error('Error loading payments:', error);
+        document.getElementById('payments-list').innerHTML = '<p class="md-empty">Payments could not be loaded.</p>';
+      }
+    }
+
+    // Same rules as member-dashboard/dues-payment.html: every month from the billing
+    // start to this month is owed unless a payment for it is paid or waived.
+    async function loadDues(user) {
+      try {
+        const db = firebase.firestore();
+        const [memberDoc, feeDoc, snapshot] = await Promise.all([
+          db.collection('users').doc(user.uid).get(),
+          db.collection('system_settings').doc('fees').get(),
+          db.collection('payments').where('uid', '==', user.uid).where('type', '==', 'monthly_dues').get()
+        ]);
+        if (!memberDoc.exists) throw new Error('Member data not found');
+        const member = memberDoc.data();
+
+        const configured = Number(feeDoc.data()?.monthlyDues);
+        const amount = feeDoc.exists && Number.isFinite(configured) && configured > 0 ? configured : 10;
+
+        const settled = new Set(snapshot.docs.map(doc => doc.data())
+          .filter(p => ['paid', 'waived'].includes(String(p.status || '').toLowerCase()))
+          .map(p => `${Number(p.year)}-${Number(p.month)}`));
+
+        let start;
+        const startMonth = String(member.duesStartMonth || '');
+        if (/^\d{4}-(0[1-9]|1[0-2])$/.test(startMonth)) {
+          const [year, month] = startMonth.split('-').map(Number);
+          start = new Date(year, month - 1, 1);
+        } else {
+          const date = toDate(member.joiningDate) || toDate(member.approvalDate) || toDate(member.approvedAt) ||
+            toDate(member.registrationDate) || toDate(member.createdAt) || new Date();
+          start = new Date(date.getFullYear(), date.getMonth(), 1);
+        }
+
+        const now = new Date();
+        let owed = 0, dueThisYear = 0, paidThisYear = 0;
+        for (const d = new Date(start); d <= now; d.setMonth(d.getMonth() + 1)) {
+          const isSettled = settled.has(`${d.getFullYear()}-${d.getMonth() + 1}`);
+          if (!isSettled) owed++;
+          if (d.getFullYear() === now.getFullYear()) {
+            dueThisYear++;
+            if (isSettled) paidThisYear++;
+          }
+        }
+
+        const total = 'GHS ' + (owed * amount).toFixed(2);
+        const months = owed === 1 ? '1 month' : `${owed} months`;
+        document.getElementById('md-owed').textContent = total;
+        document.getElementById('md-dues-title').textContent = owed ? `You have ${months} of dues to pay` : 'Your dues are up to date';
+        document.getElementById('md-dues-text').textContent = owed
+          ? `${total} outstanding, at GHS ${amount.toFixed(2)} a month.`
+          : `Monthly dues are GHS ${amount.toFixed(2)}.`;
+        document.getElementById('md-ring-value').textContent = dueThisYear ? `${paidThisYear}/${dueThisYear}` : '–';
+        document.getElementById('md-ring-label').textContent = `months paid in ${now.getFullYear()}`;
+        document.getElementById('md-ring').style.setProperty('--p', dueThisYear ? (paidThisYear / dueThisYear) * 100 : 0);
+
+        const dueDate = owed ? now : new Date(now.getFullYear(), now.getMonth() + 1, 1);
+        document.getElementById('md-dues-item').innerHTML = calendarItem('due', dueDate, owed ? `Dues owed: ${total}` : 'Next dues month begins');
+      } catch (error) {
+        console.error('Error loading dues:', error);
+        document.getElementById('md-dues-title').textContent = 'Dues could not be checked';
+        document.getElementById('md-dues-text').textContent = 'Open Pay dues to see your balance.';
+      }
+    }
+
+    async function loadEvents() {
+      const list = document.getElementById('events-list');
+      try {
+        const snapshot = await firebase.firestore().collection('events').orderBy('eventDate', 'desc').limit(50).get();
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const upcoming = snapshot.docs.map(doc => doc.data())
+          .map(event => ({ title: event.title || event.name || 'Event', date: toDate(event.eventDate) }))
+          .filter(event => event.date && event.date >= today)
+          .sort((a, b) => a.date - b.date)
+          .slice(0, 2);
+        list.innerHTML = upcoming.length
+          ? upcoming.map(event => calendarItem('event', event.date, event.title)).join('')
+          : '<p class="md-empty md-box">No upcoming events right now.</p>';
+      } catch (error) {
+        console.error('Error loading events:', error);
+        list.innerHTML = '<p class="md-empty md-box">See the events page for upcoming events.</p>';
+      }
+    }
+
     function renderCertificates(certificates) {
-      const container = document.getElementById('certificates-list');
-      container.innerHTML = certificates.map(cert => `
-        <div style="padding: var(--space-2); border: 1px solid var(--color-neutral-90); border-radius: var(--radius-md); margin-bottom: var(--space-2);">
-          <div style="font-weight: var(--font-semibold); margin-bottom: 4px;">${cert.type || 'Certificate'}</div>
-          <div style="font-size: var(--text-sm); color: var(--text-secondary);">
-            Issued: ${UIModule.formatDate(cert.issueDate)}
-          </div>
+      document.getElementById('certificates-list').innerHTML = certificates.map(cert => `
+        <div class="md-line">
+          <span>${esc(cert.type || 'Certificate')}</span>
+          <span>${esc(UIModule.formatDate(cert.issueDate))}</span>
         </div>
       `).join('');
     }
-    
+
     function renderPayments(payments) {
-      const container = document.getElementById('payments-list');
-      container.innerHTML = payments.map(payment => `
-        <div style="padding: var(--space-2); border: 1px solid var(--color-neutral-90); border-radius: var(--radius-md); margin-bottom: var(--space-2);">
-          <div class="flex-between">
-            <div>
-              <div style="font-weight: var(--font-semibold); margin-bottom: 4px;">${payment.type}</div>
-              <div style="font-size: var(--text-sm); color: var(--text-secondary);">
-                ${UIModule.formatDate(payment.createdAt)}
-              </div>
-              ${payment.status === 'paid' || payment.status === 'completed' ? 
-                `<a href="/payment-receipt.html?id=${payment.id}" target="_blank" class="btn btn-sm btn-outline" style="margin-top: 0.5rem; font-size: 0.75rem; padding: 0.25rem 0.75rem;">
-                  📄 View Receipt
-                </a>` : 
-                ''}
-            </div>
-            <div>
-              <div style="font-weight: var(--font-bold);">${UIModule.formatCurrency(payment.amount)}</div>
-              <span class="badge badge-${payment.status === 'completed' || payment.status === 'paid' ? 'success' : 'warning'}">${payment.status}</span>
-            </div>
+      document.getElementById('payments-list').innerHTML = payments.map(payment => {
+        const paid = payment.status === 'completed' || payment.status === 'paid';
+        const label = String(payment.type || 'Payment').replace(/_/g, ' ');
+        return `
+          <div class="md-line">
+            <span>${esc(label.charAt(0).toUpperCase() + label.slice(1))}<br>${esc(UIModule.formatDate(payment.createdAt))}
+              ${paid ? `<br><a href="/payment-receipt.html?id=${encodeURIComponent(payment.id)}" target="_blank">View receipt</a>` : ''}
+            </span>
+            <span>${esc(UIModule.formatCurrency(payment.amount))}<br><span class="badge badge-${paid ? 'success' : 'warning'}">${esc(payment.status)}</span></span>
           </div>
-        </div>
-      `).join('');
+        `;
+      }).join('');
     }
-    
+
     // ===== MEMBERSHIP RENEWAL STATUS & COUNTDOWN =====
     let countdownInterval = null;
     
@@ -436,6 +429,10 @@
       const renewalDate = profile.renewalDate.toDate ? profile.renewalDate.toDate() : new Date(profile.renewalDate);
       const now = new Date();
       
+      if (renewalDate >= now) {
+        document.getElementById('md-renewal-item').innerHTML = calendarItem('', renewalDate, `Membership renewal ${renewalDate.getFullYear()}`);
+      }
+
       // Check if expired
       if (renewalDate < now) {
         statusBadge.textContent = 'Expired';
@@ -526,52 +523,5 @@
     })();
   </script>
   <script src="/js/mobile-menu.js?v=20260524-dropdown5"></script>
-  <script>
-    // AGM banner: countdown + registration status
-    (function () {
-      const AGM_DATE = new Date('2026-07-10T09:00:00');
-
-      function updateCountdown() {
-        const el = document.getElementById('agm-countdown');
-        if (!el) return;
-        const diff = AGM_DATE - Date.now();
-        if (diff <= 0) { el.textContent = 'Event is live!'; return; }
-        const days = Math.floor(diff / 86400000);
-        el.textContent = days === 1 ? '1 day to go' : `${days} days to go`;
-      }
-
-      updateCountdown();
-      setInterval(updateCountdown, 60000);
-
-      // Check if this user is already registered
-      function checkRegistration(uid) {
-        const db = window.FirebaseModule?.db?.();
-        if (!db) return;
-        db.collection('agmRegistrations')
-          .where('memberUid', '==', uid)
-          .where('eventId', '==', 'agm-2026')
-          .limit(1)
-          .get()
-          .then((snap) => {
-            const badge = document.getElementById('agm-reg-badge');
-            if (!badge) return;
-            if (!snap.empty) {
-              const status = snap.docs[0].data().paymentStatus || 'pending';
-              badge.textContent = status === 'paid' ? '✓ Registered & Paid' : '✓ Registered';
-              badge.style.display = 'inline-block';
-            }
-          })
-          .catch(() => {});
-      }
-
-      // Wait for auth
-      let attempts = 0;
-      const iv = setInterval(() => {
-        const user = typeof AuthModule !== 'undefined' && AuthModule.getCurrentUser?.();
-        if (user?.uid) { clearInterval(iv); checkRegistration(user.uid); }
-        else if (++attempts > 30) clearInterval(iv);
-      }, 300);
-    })();
-  </script>
 </body>
 </html>

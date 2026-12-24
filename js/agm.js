@@ -1,6 +1,6 @@
 // ================================================================
 // AMCAG AGM 2026 Module
-// Registration, reporting, and payment status tools
+// Registration is closed: record viewing, reporting, and payment status tools
 // ================================================================
 
 const AGMModule = (function() {
@@ -15,9 +15,6 @@ const AGMModule = (function() {
     dateLabel: '10th - 11th July, 2026',
     startsAt: '2026-07-10T09:00:00',
     venue: 'PCG Ascension Presbyterian Church Hall, Koforidua, Eastern Region',
-    fee: 60,
-    shortcode: '*713*4380#',
-    shortcodeDial: 'tel:*713*4380%23',
     contacts: ['0246 325 910', '0547 904 727', '055 867 2187']
   };
 
@@ -126,24 +123,6 @@ const AGMModule = (function() {
     document.querySelectorAll('[data-agm-region-select]').forEach(populateRegionOptions);
   }
 
-  function generatePaymentReference(region) {
-    const regionCode = normalizeRegionId(region).slice(0, 3).toUpperCase().padEnd(3, 'X');
-    const timePart = Date.now().toString(36).toUpperCase();
-    const randomPart = Math.random().toString(36).slice(2, 6).toUpperCase();
-    return `AGM2026-${regionCode}-${timePart}-${randomPart}`;
-  }
-
-  function resolveAgmPaymentAccount() {
-    if (window.AMCAGPaymentConfig && typeof window.AMCAGPaymentConfig.resolveAccount === 'function') {
-      return window.AMCAGPaymentConfig.resolveAccount({ type: 'agm_registration' });
-    }
-
-    return {
-      scope: 'national',
-      owner: 'AMCAG National'
-    };
-  }
-
   function getAuthUser() {
     return new Promise((resolve) => {
       const auth = firebase.auth();
@@ -165,10 +144,6 @@ const AGMModule = (function() {
     return doc.exists ? doc.data() : {};
   }
 
-  function formValue(form, name) {
-    return String(form.elements[name]?.value || '').trim();
-  }
-
   async function findExistingRegistration(uid) {
     const snapshot = await db().collection('agmRegistrations')
       .where('memberUid', '==', uid)
@@ -181,182 +156,24 @@ const AGMModule = (function() {
   }
 
   async function initRegistrationPage() {
-    populateAllRegionSelects();
-
-    try {
-      const feeDoc = await db().collection('system_settings').doc('fees').get();
-      const configuredFee = Number(feeDoc.data()?.registrationFee);
-      if (feeDoc.exists && Number.isFinite(configuredFee) && configuredFee > 0) {
-        EVENT.fee = Number(configuredFee.toFixed(2));
-      }
-    } catch (error) {
-      console.warn('Using default registration fee:', error.message);
-    }
-
     setText('[data-agm-date]', EVENT.dateLabel);
     setText('[data-agm-theme]', EVENT.theme);
     setText('[data-agm-venue]', EVENT.venue);
-    setText('[data-agm-fee]', formatCurrency(EVENT.fee));
-    setText('[data-agm-shortcode]', EVENT.shortcode);
+    setText('[data-agm-contacts]', EVENT.contacts.join(', '));
 
-    const form = document.getElementById('agm-registration-form');
-    const submitButton = document.getElementById('agm-submit-button');
     const user = await getAuthUser();
-
     if (!user) {
       window.location.href = '/membership.html?next=/member-dashboard/agm-registration.html';
       return;
     }
 
-    if (!user.emailVerified) {
-      setStatus('Please verify your email address before registering for AGM 2026.', 'warning');
-      setTimeout(() => {
-        window.location.href = '/membership.html?verified=false';
-      }, 1200);
-      return;
+    try {
+      const existing = await findExistingRegistration(user.uid);
+      if (existing) renderExistingRegistration(existing);
+    } catch (error) {
+      console.error('Unable to load AGM registration:', error);
+      setStatus('Unable to load your AGM registration record. Please try again.', 'error');
     }
-
-    const profile = await getUserProfile(user.uid);
-    fillMemberForm(form, user, profile);
-    if (form.elements.email) {
-      form.elements.email.value = user.email || '';
-      form.elements.email.readOnly = true;
-    }
-
-    const existing = await findExistingRegistration(user.uid);
-    if (existing) renderExistingRegistration(existing);
-
-    form.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      submitButton.disabled = true;
-      submitButton.textContent = 'Saving registration...';
-
-      try {
-        const registration = await submitRegistration(form, user, profile);
-        renderRegistrationResult(registration);
-        setStatus('Registration saved. Your AGM payment is pending until Hubtel confirmation or executive verification.', 'success');
-
-      } catch (error) {
-        console.error('AGM registration failed:', error);
-        setStatus(error.message || 'Unable to submit AGM registration. Please try again.', 'error');
-      } finally {
-        submitButton.disabled = false;
-        submitButton.textContent = 'Register for AGM 2026';
-      }
-    });
-  }
-
-  function fillMemberForm(form, user, profile) {
-    if (!form) return;
-
-    const mappings = {
-      fullName: profile.fullName || profile.name || user.displayName || '',
-      phone: profile.phone || profile.phoneNumber || '',
-      email: profile.email || user.email || '',
-      region: profile.region || '',
-      district: profile.district || profile.city || '',
-      memberId: profile.memberId || profile.membershipId || '',
-      facilityName: profile.facilityName || profile.pharmacyName || profile.currentWorkplace || '',
-      position: profile.position || profile.roleTitle || profile.occupation || 'Member',
-      emergencyContact: profile.emergencyContact || profile.nextOfKin?.contact || ''
-    };
-
-    Object.entries(mappings).forEach(([name, value]) => {
-      if (form.elements[name] && value) {
-        form.elements[name].value = value;
-      }
-    });
-
-    document.querySelectorAll('[data-agm-member-field]').forEach((element) => {
-      const field = element.dataset.agmMemberField;
-      element.textContent = mappings[field] || 'Not available';
-    });
-  }
-
-  async function submitRegistration(form, user, profile) {
-    const fullName = formValue(form, 'fullName');
-    const phone = formValue(form, 'phone');
-    const email = normalizeEmail(user.email);
-    const region = formValue(form, 'region');
-    const district = formValue(form, 'district');
-    const facilityName = formValue(form, 'facilityName');
-    const memberId = formValue(form, 'memberId');
-    const position = formValue(form, 'position');
-    const emergencyContact = formValue(form, 'emergencyContact');
-
-    if (!user.emailVerified) {
-      throw new Error('Please verify your email address before registering for AGM 2026.');
-    }
-
-    if (!fullName || !phone || !email || !region) {
-      throw new Error('Your membership profile is missing a name, phone number, or region. Please update your profile before registering.');
-    }
-
-    const existing = await findExistingRegistration(user.uid);
-    if (existing && existing.paymentStatus === 'paid') {
-      throw new Error('You are already registered and marked as paid for AGM 2026.');
-    }
-
-    const registrationId = existing?.id || db().collection('agmRegistrations').doc().id;
-    const regionId = normalizeRegionId(region);
-    const paymentReference = existing?.paymentReference || generatePaymentReference(region);
-    const paymentAccount = resolveAgmPaymentAccount();
-
-    const registrationData = {
-      fullName,
-      phone,
-      email,
-      region,
-      regionId,
-      district,
-      facilityName,
-      memberId,
-      memberUid: user.uid,
-      position,
-      emergencyContact,
-      eventId: EVENT.id,
-      eventTitle: EVENT.title,
-      eventTheme: EVENT.theme,
-      eventDate: EVENT.dateLabel,
-      eventVenue: EVENT.venue,
-      registrationFee: EVENT.fee,
-      paymentStatus: existing?.paymentStatus || 'pending',
-      paymentAccountScope: paymentAccount.scope,
-      paymentAccountOwner: paymentAccount.owner,
-      hubtelTransactionId: existing?.hubtelTransactionId || '',
-      paymentReference,
-      updatedAt: timestampNow()
-    };
-
-    if (!existing) {
-      registrationData.registeredAt = timestampNow();
-    }
-
-    const regionMemberData = {
-      uid: user.uid,
-      fullName,
-      phone,
-      email,
-      region,
-      regionId,
-      district,
-      facilityName,
-      memberId,
-      position,
-      updatedAt: timestampNow()
-    };
-
-    const batch = db().batch();
-    const centralRef = db().collection('agmRegistrations').doc(registrationId);
-    const regionMemberRef = db().collection('regions').doc(regionId).collection('members').doc(user.uid);
-    const regionalRegistrationRef = db().collection('regions').doc(regionId).collection('agmRegistrations').doc(registrationId);
-
-    batch.set(centralRef, registrationData, { merge: true });
-    batch.set(regionMemberRef, regionMemberData, { merge: true });
-    batch.set(regionalRegistrationRef, registrationData, { merge: true });
-    await batch.commit();
-
-    return { id: registrationId, ...registrationData };
   }
 
   function renderExistingRegistration(registration) {
@@ -364,53 +181,7 @@ const AGMModule = (function() {
     if (!panel) return;
 
     panel.style.display = 'block';
-    panel.innerHTML = registrationSummaryHtml(registration, 'Your current AGM registration') + paymentActionsHtml(registration);
-    bindHubtelCheckout(panel, registration);
-  }
-
-  function renderRegistrationResult(registration) {
-    const panel = document.getElementById('agm-registration-result');
-    if (!panel) return;
-
-    panel.style.display = 'block';
-    panel.innerHTML = registrationSummaryHtml(registration, 'Registration saved') + paymentActionsHtml(registration);
-    bindHubtelCheckout(panel, registration);
-    panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
-
-  function paymentActionsHtml(registration) {
-    const paymentButton = String(registration.paymentStatus || '').toLowerCase() === 'paid'
-      ? ''
-      : '<button type="button" class="btn btn-primary" data-hubtel-checkout>Pay securely with Hubtel</button>';
-    return `
-      <div class="flex gap-2 mt-3" style="flex-wrap: wrap;">
-        ${paymentButton}
-        <a href="${EVENT.shortcodeDial}" class="btn btn-outline">Use Hubtel shortcode</a>
-        <a href="/member-dashboard.html" class="btn btn-outline">Back to dashboard</a>
-      </div>
-    `;
-  }
-
-  function bindHubtelCheckout(container, registration) {
-    const button = container.querySelector('[data-hubtel-checkout]');
-    if (!button) return;
-
-    button.addEventListener('click', async () => {
-      button.disabled = true;
-      button.textContent = 'Opening Hubtel checkout...';
-      try {
-        const initiateCheckout = firebase.functions().httpsCallable('initiateHubtelCheckout');
-        const result = await initiateCheckout({registrationId: registration.id});
-        const checkoutUrl = result?.data?.checkoutUrl;
-        if (!checkoutUrl) throw new Error('Hubtel checkout URL was not returned.');
-        window.location.href = checkoutUrl;
-      } catch (error) {
-        console.error('Unable to initiate Hubtel checkout:', error);
-        setStatus(error.message || 'Unable to initiate Hubtel checkout. Please try again.', 'error');
-        button.disabled = false;
-        button.textContent = 'Pay securely with Hubtel';
-      }
-    });
+    panel.innerHTML = registrationSummaryHtml(registration, 'Your AGM 2026 registration');
   }
 
   function registrationSummaryHtml(registration, title) {
@@ -424,10 +195,6 @@ const AGMModule = (function() {
         <div>
           <div style="color: var(--text-secondary); font-size: var(--text-sm);">Payment status</div>
           ${statusBadge(registration.paymentStatus)}
-        </div>
-        <div>
-          <div style="color: var(--text-secondary); font-size: var(--text-sm);">Hubtel shortcode</div>
-          <div style="font-weight: 700;">${escapeHtml(EVENT.shortcode)}</div>
         </div>
         <div>
           <div style="color: var(--text-secondary); font-size: var(--text-sm);">Amount</div>

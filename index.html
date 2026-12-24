@@ -537,12 +537,11 @@
   <!-- ===== MODERN HERO END ===== -->
 
   <!-- ===== FEATURED AGM START ===== -->
-  <section class="agm-feature-section" id="upcoming-agm">
+  <section class="agm-feature-section" id="past-agm">
     <div class="container">
-      <div class="agm-feature-card">
+      <div class="agm-feature-card" style="grid-template-columns: 1fr;">
         <div class="agm-feature-main">
-          <span class="agm-event-badge">Upcoming Event</span>
-          <p class="section-tag" style="margin-top: var(--space-3);">Upcoming National Event</p>
+          <span class="agm-event-badge">Past Event</span>
           <h2 class="agm-feature-title">AMCAG Annual General Meeting 2026</h2>
           <p class="agm-feature-copy">
             Strengthening Professional Excellence Nationwide through sustainable growth, improved welfare, and stronger representation for MCAs.
@@ -553,24 +552,10 @@
               <span class="agm-meta-value">10th - 11th July, 2026</span>
             </div>
             <div class="agm-meta-item">
-              <span class="agm-meta-label">Time</span>
-              <span class="agm-meta-value">9:00 AM daily</span>
-            </div>
-            <div class="agm-meta-item">
               <span class="agm-meta-label">Venue</span>
               <span class="agm-meta-value">PCG Ascension Presbyterian Church Hall, Koforidua</span>
             </div>
           </div>
-          <div class="agm-feature-actions">
-            <a href="/events.html#featured-agm" class="btn btn-outline">View Details</a>
-            <a href="/member-dashboard/agm-registration.html" class="btn btn-primary">Register / RSVP</a>
-          </div>
-        </div>
-        <div class="agm-feature-side">
-          <span style="font-size: var(--text-sm); opacity: 0.9;">Registration</span>
-          <strong style="font-size: clamp(1.8rem, 4vw, 3rem); line-height: 1;">GHS 200.00</strong>
-          <span>Hubtel shortcode: *713*4380#</span>
-          <span>Members are encouraged to register early for planning and confirmations.</span>
         </div>
       </div>
     </div>
@@ -937,7 +922,7 @@
       </div>
       
       <!-- Slider Controls -->
-      <div style="display: flex; justify-content: center; gap: 1rem; margin-top: 2rem;">
+      <div id="testimonialControls" style="display: flex; justify-content: center; gap: 1rem; margin-top: 2rem;">
         <button onclick="slideTestimonials('prev')" style="width: 50px; height: 50px; border-radius: 50%; background: white; border: 2px solid var(--color-primary-50); color: var(--color-primary-50); font-size: 1.5rem; cursor: pointer; transition: all 0.3s;" onmouseover="this.style.background='var(--color-primary-50)'; this.style.color='white'" onmouseout="this.style.background='white'; this.style.color='var(--color-primary-50)'">
           ←
         </button>
@@ -1035,27 +1020,6 @@
   </footer>
   <!-- ===== FOOTER END ===== -->
 
-  <div class="agm-modal" id="agmAnnouncementModal" aria-hidden="true">
-    <div class="agm-modal-card" role="dialog" aria-modal="true" aria-labelledby="agmModalTitle">
-      <button class="agm-modal-close" type="button" onclick="closeAgmModal()" aria-label="Close AGM announcement">&times;</button>
-      <span class="agm-event-badge">Upcoming Event</span>
-      <h2 id="agmModalTitle" class="agm-feature-title" style="font-size: clamp(2rem, 6vw, 3rem);">AMCAG Annual General Meeting 2026</h2>
-      <p class="agm-feature-copy">
-        Registration is open for the upcoming national AGM in Koforidua. Join members nationwide for governance updates, welfare discussions, and professional growth.
-      </p>
-      <div class="agm-meta-grid" style="grid-template-columns: 1fr;">
-        <div class="agm-meta-item">
-          <span class="agm-meta-label">Date, time and venue</span>
-          <span class="agm-meta-value">10th - 11th July, 2026 at 9:00 AM, PCG Ascension Presbyterian Church Hall, Koforidua</span>
-        </div>
-      </div>
-      <div class="agm-modal-actions">
-        <a href="/events.html#featured-agm" class="btn btn-outline">View AGM Details</a>
-        <a href="/member-dashboard/agm-registration.html" class="btn btn-primary">Register / RSVP</a>
-      </div>
-    </div>
-  </div>
-
   <!-- Firebase SDK -->
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
@@ -1072,13 +1036,12 @@
   <!-- Modern Homepage Scripts -->
   <script>
     // ===== SCROLL REVEAL ANIMATION =====
-    const revealElements = document.querySelectorAll('.reveal');
-    
     const revealOnScroll = () => {
       const windowHeight = window.innerHeight;
       const revealPoint = 100;
       
-      revealElements.forEach(element => {
+      // Looked up each time so cards added after page load are included
+      document.querySelectorAll('.reveal').forEach(element => {
         const elementTop = element.getBoundingClientRect().top;
         
         if (elementTop < windowHeight - revealPoint) {
@@ -1133,35 +1096,49 @@
     let currentSlide = 0;
     const testimonialTrack = document.getElementById('testimonialTrack');
     
-    function slideTestimonials(direction) {
-      const cards = document.querySelectorAll('.testimonial-card');
-      const totalSlides = cards.length;
-      
-      if (direction === 'next') {
-        currentSlide = (currentSlide + 1) % totalSlides;
-      } else {
-        currentSlide = (currentSlide - 1 + totalSlides) % totalSlides;
-      }
-      
-      const offset = -currentSlide * (100 / totalSlides);
-      testimonialTrack.style.transform = `translateX(${offset}%)`;
+    function testimonialSteps() {
+      const cards = testimonialTrack.querySelectorAll('.testimonial-card');
+      const perView = Math.round(testimonialTrack.clientWidth / cards[0].offsetWidth) || 1;
+      return { perView, positions: Math.max(cards.length - perView, 0) + 1 };
     }
-    
+
+    function showTestimonial() {
+      const { perView } = testimonialSteps();
+      testimonialTrack.style.transform = `translateX(${-currentSlide * (100 / perView)}%)`;
+    }
+
+    function slideTestimonials(direction) {
+      const { positions } = testimonialSteps();
+      currentSlide = (currentSlide + (direction === 'next' ? 1 : -1) + positions) % positions;
+      showTestimonial();
+    }
+
+    // Hide the arrows when every card already fits
+    function refreshTestimonials() {
+      const { positions } = testimonialSteps();
+      currentSlide = Math.min(currentSlide, positions - 1);
+      document.getElementById('testimonialControls').style.display = positions > 1 ? 'flex' : 'none';
+      showTestimonial();
+    }
+
+    window.addEventListener('load', refreshTestimonials);
+    window.addEventListener('resize', refreshTestimonials);
+
     // Auto-slide testimonials
     setInterval(() => {
       slideTestimonials('next');
     }, 5000);
-    
+
     // ===== LOAD NEWS FROM FIRESTORE =====
     function getAgmNewsArticle() {
       return {
         id: 'agm-2026-news',
-        title: 'AGM 2026 Registration Now Open',
+        title: 'AMCAG AGM 2026',
         category: 'AGM 2026',
-        excerpt: 'AMCAG members can now register for the 2026 Annual General Meeting scheduled for July 10-11, 2026.',
+        excerpt: 'The 2026 Annual General Meeting was scheduled for July 10-11, 2026 in Koforidua.',
         image: '/images/WhatsApp Image 2026-03-04 at 1.34.32 PM.jpeg',
         createdAt: new Date('2026-05-30T09:00:00'),
-        link: '/member-dashboard/agm-registration.html'
+        link: '/news.html'
       };
     }
 
@@ -1195,24 +1172,6 @@
           </div>
         `;
       }).join('');
-    }
-
-    function closeAgmModal() {
-      const modal = document.getElementById('agmAnnouncementModal');
-      if (!modal) return;
-      modal.classList.remove('is-visible');
-      modal.setAttribute('aria-hidden', 'true');
-      sessionStorage.setItem('amcagAgmAnnouncementClosed', 'true');
-    }
-
-    function showAgmModalOnce() {
-      if (sessionStorage.getItem('amcagAgmAnnouncementClosed') === 'true') return;
-      const modal = document.getElementById('agmAnnouncementModal');
-      if (!modal) return;
-      window.setTimeout(() => {
-        modal.classList.add('is-visible');
-        modal.setAttribute('aria-hidden', 'false');
-      }, 800);
     }
 
     async function loadLatestNews() {
@@ -1253,7 +1212,7 @@
             const dateB = b.createdAt?.toDate ? b.createdAt.toDate() : new Date(0);
             return dateB - dateA;
           })
-          .slice(0, 2);
+          .slice(0, 3);
         
         if (publishedNews.length === 0) {
           newsContainer.innerHTML = renderNewsCards([getAgmNewsArticle()]);
@@ -1261,28 +1220,7 @@
           return;
         }
         
-        newsContainer.innerHTML = [getAgmNewsArticle(), ...publishedNews].slice(0, 3).map((article, index) => {
-          const date = formatNewsDate(article.createdAt);
-          const delay = index + 1;
-          const link = article.link || '/news.html';
-          
-          return `
-            <div class="content-card reveal reveal-delay-${delay}">
-              <img src="${article.image || '/images/news-placeholder.jpg'}" alt="${article.title}" class="content-card-image">
-              <div class="content-card-body">
-                <span class="content-card-category" style="background: rgba(5, 117, 230, 0.1); color: #0463c4;">
-                  ${article.category || 'News'}
-                </span>
-                <h3 class="content-card-title">${article.title}</h3>
-                <p class="content-card-excerpt">${article.excerpt || (article.content ? article.content.substring(0, 120) + '...' : '')}</p>
-                <div class="content-card-footer">
-                  <span>${date}</span>
-                  <a href="/news.html" style="color: #0463c4; text-decoration: none; font-weight: 600;">Read More →</a>
-                </div>
-              </div>
-            </div>
-          `;
-        }).join('');
+        newsContainer.innerHTML = renderNewsCards(publishedNews);
         
         revealOnScroll();
       } catch (error) {
@@ -1292,31 +1230,15 @@
       }
     }
     
-    function getCurrentAgmEvent() {
-      return {
-        id: 'agm-2026',
-        title: 'AMCAG AGM 2026',
-        type: 'Current Event',
-        description: 'Empowering MCAs for Sustainable Growth and Improved Welfare - The Role of AMCAG',
-        date: new Date('2026-07-10T09:00:00'),
-        image: '/images/WhatsApp Image 2026-03-04 at 1.34.32 PM.jpeg',
-        registrationUrl: '/member-dashboard/agm-registration.html'
-      };
-    }
-
     function renderHomeEventCards(events) {
-      const currentAgmId = getCurrentAgmEvent().id;
-      const normalizedEvents = [
-        getCurrentAgmEvent(),
-        ...events.filter((event) => event.id !== currentAgmId && event.eventId !== currentAgmId)
-      ].slice(0, 2);
+      if (events.length === 0) {
+        return '<p style="grid-column: 1 / -1; text-align: center; color: var(--color-neutral-40);">No upcoming events right now. Please check back soon.</p>';
+      }
 
-      return normalizedEvents.map((event, index) => {
+      return events.map((event, index) => {
         const eventDateValue = event.date || event.eventDate || event.startsAt;
-        const eventDate = eventDateValue?.toDate ? eventDateValue.toDate() : new Date(eventDateValue);
-        const formattedDate = Number.isNaN(eventDate.getTime())
-          ? '10th - 11th July, 2026'
-          : eventDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+        const eventDate = eventDateValue.toDate ? eventDateValue.toDate() : new Date(eventDateValue);
+        const formattedDate = eventDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
         const delay = index + 1;
         const link = event.registrationUrl || '/events.html';
 
@@ -1330,8 +1252,8 @@
               <h3 class="content-card-title">${event.title}</h3>
               <p class="content-card-excerpt">${event.description || ''}</p>
               <div class="content-card-footer">
-                <span>Jul 10-11, 2026</span>
-                <a href="${link}" style="color: #667eea; text-decoration: none; font-weight: 600;">${event.id === 'agm-2026' ? 'Register' : 'Learn More'}</a>
+                <span>${formattedDate}</span>
+                <a href="${link}" style="color: #667eea; text-decoration: none; font-weight: 600;">Learn More</a>
               </div>
             </div>
           </div>
@@ -1342,34 +1264,27 @@
     // ===== LOAD EVENTS FROM FIRESTORE =====
     async function loadUpcomingEvents() {
       const eventsContainer = document.getElementById('eventsContainer');
-      
+
       // Check if container exists
       if (!eventsContainer) {
         console.error('Events container not found');
         return;
       }
 
-      eventsContainer.innerHTML = renderHomeEventCards([]);
-      
       try {
         // Check if Firebase is available
         if (typeof firebase === 'undefined' || !firebase.apps || firebase.apps.length === 0) {
           throw new Error('Firebase not initialized');
         }
-        
+
         const db = firebase.firestore();
         const now = new Date();
-        
+
         // Get all events (simplified query to avoid index requirements)
         const eventsSnapshot = await db.collection('events')
-          .limit(10)
+          .limit(50)
           .get();
-        
-        if (eventsSnapshot.empty) {
-          eventsContainer.innerHTML = renderHomeEventCards([]);
-          return;
-        }
-        
+
         // Filter and sort upcoming events in JavaScript
         const upcomingEvents = eventsSnapshot.docs
           .map(doc => ({ id: doc.id, ...doc.data() }))
@@ -1387,46 +1302,15 @@
             return dateA - dateB;
           })
           .slice(0, 2);
-        
-        if (upcomingEvents.length === 0) {
-          eventsContainer.innerHTML = renderHomeEventCards([]);
-          return;
-        }
-        
-        eventsContainer.innerHTML = renderHomeEventCards(upcomingEvents);
-        revealOnScroll();
-        return;
 
-        eventsContainer.innerHTML = upcomingEvents.map((event, index) => {
-          const eventDate = event.date.toDate ? event.date.toDate() : new Date(event.date);
-          const formattedDate = eventDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
-          const delay = index + 1;
-          
-          return `
-            <div class="content-card reveal reveal-delay-${delay}">
-              <img src="${event.image || '/images/event-placeholder.jpg'}" alt="${event.title}" class="content-card-image">
-              <div class="content-card-body">
-                <span class="content-card-category" style="background: rgba(102, 126, 234, 0.1); color: #667eea;">
-                  ${event.type || 'Event'}
-                </span>
-                <h3 class="content-card-title">${event.title}</h3>
-                <p class="content-card-excerpt">${event.description || ''}</p>
-                <div class="content-card-footer">
-                  <span>📅 ${formattedDate}</span>
-                  <a href="/events.html" style="color: #667eea; text-decoration: none; font-weight: 600;">Learn More →</a>
-                </div>
-              </div>
-            </div>
-          `;
-        }).join('');
-        
+        eventsContainer.innerHTML = renderHomeEventCards(upcomingEvents);
         revealOnScroll();
       } catch (error) {
         console.error('Error loading events:', error);
         eventsContainer.innerHTML = renderHomeEventCards([]);
       }
     }
-    
+
     // ===== MOBILE MENU CLOSE FALLBACK =====
     document.addEventListener('DOMContentLoaded', () => {
       const navbarToggle = document.querySelector('.navbar-toggle');
@@ -1442,8 +1326,6 @@
         });
       }
 
-      showAgmModalOnce();
-      
       // Load dynamic content after Firebase is initialized
       const waitForFirebase = setInterval(() => {
         if (typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length > 0) {

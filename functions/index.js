@@ -1670,11 +1670,18 @@ exports.processDuesPayment = functions.https.onCall({
 });
 
 // ===== INITIATE HUBTEL ONLINE CHECKOUT =====
+// Only AGM registrations use this checkout. The webhook and status check stay
+// active so payments already started are still recorded.
+const AGM_2026_REGISTRATION_OPEN = false;
+
 exports.initiateHubtelCheckout = functions.https.onCall({
   secrets: HUBTEL_SECRET_NAMES
 }, async (request) => {
   if (!request.auth) {
     throw new functions.https.HttpsError('unauthenticated', 'User must be authenticated');
+  }
+  if (!AGM_2026_REGISTRATION_OPEN) {
+    throw new functions.https.HttpsError('failed-precondition', 'AGM 2026 registration is closed.');
   }
 
   const registrationId = String(request.data?.registrationId || '').trim();

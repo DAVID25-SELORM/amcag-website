@@ -45,11 +45,23 @@
 
   <section class="agm-feature-section" id="featured-agm">
     <div class="container">
-      <div class="section-header">
-        <span class="section-tag">Featured Upcoming Event</span>
-        <h2 class="section-title">Featured Upcoming Event</h2>
+      <div class="agm-feature-card" style="grid-template-columns: 1fr;">
+        <div class="agm-feature-main">
+          <span class="agm-event-badge">Past Event</span>
+          <h2 class="agm-feature-title">AMCAG Annual General Meeting 2026</h2>
+          <p class="agm-feature-copy">Strengthening Professional Excellence Nationwide through sustainable growth, improved welfare, and stronger representation for MCAs.</p>
+          <div class="agm-meta-grid">
+            <div class="agm-meta-item">
+              <span class="agm-meta-label">Date</span>
+              <span class="agm-meta-value">10th - 11th July, 2026</span>
+            </div>
+            <div class="agm-meta-item">
+              <span class="agm-meta-label">Venue</span>
+              <span class="agm-meta-value">PCG Ascension Presbyterian Church Hall, Koforidua, Eastern Region</span>
+            </div>
+          </div>
+        </div>
       </div>
-      <div id="featuredAgmEvent"></div>
     </div>
   </section>
 
@@ -57,7 +69,7 @@
     <div class="container">
       <div class="section-header">
         <span class="section-tag">More Events</span>
-        <h2 class="section-title">Other Upcoming Events</h2>
+        <h2 class="section-title">Upcoming Events</h2>
       </div>
       
       <div class="grid grid-2 gap-4" id="upcomingEventsList">
@@ -129,66 +141,11 @@
               <span class="badge ${data.region ? 'badge-secondary' : 'badge-primary'}">${data.region || 'National'}</span>
               <span class="badge badge-success">${data.eventType || 'Event'}</span>
               </div>
-              ${data.registrationUrl ? `<a href="${data.registrationUrl}" class="btn btn-sm btn-primary">Register for AGM 2026</a>` : ''}
+              ${data.registrationUrl ? `<a href="${data.registrationUrl}" class="btn btn-sm btn-primary">Register</a>` : ''}
             </div>
           </div>
         `;
       }).join('');
-    }
-
-    function getCurrentAgmEvent() {
-      return {
-        id: 'agm-2026',
-        featured: true,
-        status: 'upcoming',
-        title: 'AMCAG Annual General Meeting (AGM)',
-        description: 'Strengthening Professional Excellence Nationwide through sustainable growth, improved welfare, and stronger representation for MCAs.',
-        eventDate: new Date('2026-07-10T09:00:00'),
-        eventTime: '9:00 AM daily',
-        venue: 'PCG Ascension Presbyterian Church Hall, Koforidua, Eastern Region',
-        location: 'PCG Ascension Presbyterian Church Hall, Koforidua, Eastern Region',
-        region: 'National',
-        eventType: 'AGM',
-        registrationLink: '/member-dashboard/agm-registration.html',
-        registrationUrl: '/member-dashboard/agm-registration.html'
-      };
-    }
-
-    function renderFeaturedAgm(event) {
-      return `
-        <div class="agm-feature-card">
-          <div class="agm-feature-main">
-            <span class="agm-event-badge">Upcoming Event</span>
-            <p class="section-tag" style="margin-top: var(--space-3);">${event.eventType || 'AGM'}</p>
-            <h2 class="agm-feature-title">${event.title || 'AMCAG Annual General Meeting (AGM)'}</h2>
-            <p class="agm-feature-copy">${event.description || ''}</p>
-            <div class="agm-meta-grid">
-              <div class="agm-meta-item">
-                <span class="agm-meta-label">Date</span>
-                <span class="agm-meta-value">10th - 11th July, 2026</span>
-              </div>
-              <div class="agm-meta-item">
-                <span class="agm-meta-label">Time</span>
-                <span class="agm-meta-value">${event.eventTime || '9:00 AM daily'}</span>
-              </div>
-              <div class="agm-meta-item">
-                <span class="agm-meta-label">Venue</span>
-                <span class="agm-meta-value">${event.venue || event.location || 'Venue to be confirmed'}</span>
-              </div>
-            </div>
-            <div class="agm-feature-actions">
-              <a href="#upcomingEventsList" class="btn btn-outline">View Details</a>
-              <a href="${event.registrationLink || event.registrationUrl || '/member-dashboard/agm-registration.html'}" class="btn btn-primary">Register / RSVP</a>
-            </div>
-          </div>
-          <div class="agm-feature-side">
-            <span style="font-size: var(--text-sm); opacity: 0.9;">National AGM</span>
-            <strong style="font-size: clamp(1.8rem, 4vw, 3rem); line-height: 1;">2026</strong>
-            <span>Status: ${event.status || 'upcoming'}</span>
-            <span>Members nationwide are encouraged to attend and participate.</span>
-          </div>
-        </div>
-      `;
     }
 
     async function loadUpcomingEvents() {
@@ -201,63 +158,34 @@
       }
 
       eventsLoading = true;
-      const featuredContainer = document.getElementById('featuredAgmEvent');
-      const fallbackAgm = getCurrentAgmEvent();
-      if (featuredContainer) {
-        featuredContainer.innerHTML = renderFeaturedAgm(fallbackAgm);
-      }
-      container.innerHTML = '<div class="empty-state" style="grid-column: 1 / -1;">Additional events will be announced soon.</div>';
+      const none = '<div class="empty-state" style="grid-column: 1 / -1;">No upcoming events right now. Please check back soon.</div>';
 
       try {
         const db = firebase.firestore();
         const snapshot = await db.collection('events')
-          .orderBy('eventDate', 'asc')
-          .limit(5)
+          .orderBy('eventDate', 'desc')
+          .limit(50)
           .get();
-        
-        if (snapshot.empty) {
-          return;
-        }
-        
-        const events = snapshot.docs.map(doc => ({
-          id: doc.id,
-          ...doc.data(),
-          eventDate: doc.data().eventDate?.toDate ? doc.data().eventDate.toDate() : new Date(doc.data().eventDate)
-        }));
-        
-        const featuredAgm = events.find((event) =>
-          event.featured === true ||
-          String(event.eventType || '').toLowerCase() === 'agm' ||
-          String(event.title || '').toLowerCase().includes('agm')
-        ) || fallbackAgm;
 
-        if (featuredContainer) {
-          featuredContainer.innerHTML = renderFeaturedAgm({
-            ...fallbackAgm,
-            ...featuredAgm,
-            registrationLink: featuredAgm.registrationLink || featuredAgm.registrationUrl || fallbackAgm.registrationLink
-          });
-        }
+        const now = new Date();
+        const events = snapshot.docs
+          .map(doc => ({
+            id: doc.id,
+            ...doc.data(),
+            eventDate: doc.data().eventDate?.toDate ? doc.data().eventDate.toDate() : new Date(doc.data().eventDate)
+          }))
+          .filter(event => event.eventDate >= now)
+          .sort((a, b) => a.eventDate - b.eventDate);
 
-        const otherEvents = events.filter((event) =>
-          event.id !== featuredAgm.id &&
-          event.eventId !== featuredAgm.id &&
-          String(event.eventType || '').toLowerCase() !== 'agm' &&
-          !String(event.title || '').toLowerCase().includes('agm')
-        );
-
-        container.innerHTML = otherEvents.length
-          ? renderEvents(otherEvents)
-          : '<div class="empty-state" style="grid-column: 1 / -1;">Additional events will be announced soon.</div>';
-        
+        container.innerHTML = events.length ? renderEvents(events) : none;
       } catch (error) {
         console.error('[Events] Failed to load upcoming events:', error);
-        container.innerHTML = '<div class="empty-state" style="grid-column: 1 / -1;">Additional events will be announced soon.</div>';
+        container.innerHTML = none;
       } finally {
         eventsLoading = false;
       }
     }
-    
+
     // Wait for Firebase App to be initialized before loading events
     function waitForFirebase() {
       if (typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length > 0) {
