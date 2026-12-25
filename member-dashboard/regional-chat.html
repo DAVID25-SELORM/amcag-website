@@ -206,6 +206,17 @@
     .mod-tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
     .audit-row { padding: 8px 0; border-bottom: 1px solid var(--surface-variant); font-size: var(--text-sm); }
 
+    .search-bar { display: flex; align-items: center; gap: var(--space-2); padding: 8px var(--space-4); border-bottom: 1px solid var(--border-color); background: #fff; }
+    .search-bar input { flex: 1; min-width: 0; padding: 8px 12px; border: 1px solid var(--border-color); border-radius: var(--radius-full); font-family: inherit; font-size: var(--text-base); }
+    .typing-line { padding: 2px var(--space-4) 4px; font-size: var(--text-xs); color: var(--text-secondary); font-style: italic; background: var(--surface-variant); }
+    .typing-line:empty { display: none; }
+    .call-card { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; background: #fff; border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: var(--space-3); color: var(--text-primary); font-weight: 600; }
+    .call-join { background: #137333; color: #fff; border-radius: var(--radius-full); padding: 6px 16px; text-decoration: none; }
+    .forwarded-tag { font-size: var(--text-xs); color: var(--text-secondary); font-style: italic; }
+    .message-attachment video { max-width: min(320px, 100%); max-height: 320px; border-radius: var(--radius-md); display: block; }
+    .fwd-item { display: block; width: 100%; text-align: left; border: none; background: none; padding: 10px 12px; cursor: pointer; font-family: inherit; font-size: var(--text-base); }
+    .fwd-item:hover { background: var(--surface-variant); }
+
     @media (max-width: 768px) {
       .chat-container { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: calc(100vh - 110px); min-height: 560px; gap: var(--space-2); }
       .chat-sidebar { min-width: 0; max-width: 100%; }
@@ -224,9 +235,15 @@
       .side-head { display: none; }
       .message { max-width: 94%; }
       .msg-menu-btn { opacity: .75; }
+      .hdr-btn .hl { display: none; }
+      .hdr-btn { min-width: 44px; min-height: 36px; }
+      .chat-header p { display: none; }
     }
     @media (min-width: 769px) { .strip { display: block; } }
   </style>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/images/app-icon-180.png">
+  <meta name="theme-color" content="#1a73e8">
 </head>
 <body>
   <!-- ===== NAVBAR START ===== -->
@@ -270,6 +287,8 @@
           </div>
           <h3>Channels</h3>
           <div class="strip" id="channel-list"></div>
+          <div class="side-head"><span>Direct messages</span><button class="side-btn" id="new-dm-btn" title="New private message">+</button></div>
+          <div class="strip" id="direct-list"></div>
           <div class="side-head"><span>Rooms</span><button class="side-btn" id="new-room-btn" title="Create a room" style="display:none;">+</button></div>
           <div class="strip" id="room-list"></div>
           <div id="exec-tools" style="display:none;">
@@ -283,6 +302,7 @@
 
         <main class="chat-main" id="chat-main">
           <div class="chat-header" id="chat-header"></div>
+          <div class="search-bar" id="search-bar" style="display:none;"><input type="search" id="search-input" placeholder="Search loaded messages…" aria-label="Search messages"><button class="x-btn" id="search-close" title="Close search">✕</button></div>
           <div class="notice-bar" id="notice-bar"></div>
           <div class="pinned-bar" id="pinned-bar"></div>
           <div class="chat-messages" id="chat-messages">
@@ -290,6 +310,7 @@
             <div id="msg-list"></div>
             <div class="empty-state" id="empty-state" style="display:none;"></div>
           </div>
+          <div class="typing-line" id="typing-line" aria-live="polite"></div>
           <div class="chat-input-area" id="composer"></div>
           <div class="chat-messages" id="moderation-view" style="display:none;"></div>
         </main>
@@ -315,7 +336,7 @@
   <script src="/js/layout-fix.js"></script>
   <script src="/js/notification-bell.js"></script>
 
-  <script src="/js/chat-page.js?v=20261116-1"></script>
+  <script src="/js/chat-page.js?v=20261225-2"></script>
   <script src="/js/mobile-menu.js?v=20260525-member1"></script>
   <script>function signOut() { AuthModule.signOut(); }</script>
 </body>

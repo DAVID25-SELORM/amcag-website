@@ -5405,7 +5405,8 @@ exports.listMemberCards = functions.https.onCall(async (request) => {
 const {onDocumentUpdated: onChatDocUpdated} = require('firebase-functions/v2/firestore');
 
 const CHAT_EDIT_WINDOW_MS = 15 * 60 * 1000;
-const CHAT_CHANNELS = ['regional', 'announcement', 'national', 'room'];
+const CHAT_CHANNELS = ['regional', 'announcement', 'national', 'room', 'direct'];
+const CHAT_THREAD_RE = /^[A-Za-z0-9-]{6,128}__[A-Za-z0-9-]{6,128}$/;
 const CHAT_SITE = 'https://amcag-af624.web.app';
 
 const chatNorm = (v) => String(v || '').trim().toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
@@ -5445,6 +5446,7 @@ async function chatActor(request) {
 }
 
 function chatMessagePaths(channel, region, roomId) {
+  if (channel === 'direct') return ['dm/' + roomId + '/messages'];
   if (channel === 'national') return ['national-chat/messages'];
   if (channel === 'room') return ['chat-rooms/' + roomId + '/messages'];
   const base = channel === 'announcement' ? 'regional-announcements' : 'regional-chats';
@@ -5456,7 +5458,9 @@ function chatMessagePaths(channel, region, roomId) {
 function chatCheckInput(data) {
   const channel = String((data && data.channel) || '');
   const messageId = String((data && data.messageId) || '');
+  // For a private chat the thread id travels in roomId.
   const roomId = String((data && data.roomId) || '');
+  if (channel === 'direct' && !CHAT_THREAD_RE.test(roomId)) throw chatErr('invalid-argument', 'Invalid chat');
   if (!CHAT_CHANNELS.includes(channel)) throw chatErr('invalid-argument', 'Unknown channel');
   if (!/^[-A-Za-z0-9_]{8,40}$/.test(messageId)) throw chatErr('invalid-argument', 'Invalid message');
   if (channel === 'room' && !/^[-A-Za-z0-9_]{8,40}$/.test(roomId)) throw chatErr('invalid-argument', 'Invalid room');
@@ -5485,12 +5489,15 @@ async function chatCanAccess(actor, input) {
     return actor.oversight || actor.regionKey === chatNorm(input.region);
   }
   if (input.channel === 'national') return actor.isExec;
+  // Private chats: the two people only. Oversight does not apply.
+  if (input.channel === 'direct') return input.roomId.split('__').includes(actor.uid);
   const room = await chatLoadRoom(input.roomId);
   return actor.oversight || (room.memberUids || []).includes(actor.uid);
 }
 
 // Can the caller hide / restore / pin things in this channel?
 async function chatCanModerate(actor, input) {
+  if (input.channel === 'direct') return false; // only a report brings a private message to moderators
   if (actor.oversight) return true;
   if (input.channel === 'regional' || input.channel === 'announcement') {
     return actor.role === 'regional_executive' && actor.regionKey === chatNorm(input.region);
@@ -5693,6 +5700,7 @@ exports.resolveChatReport = functions.https.onCall(async (request) => {
     throw chatErr('permission-denied', 'You cannot resolve this report');
   }
   if (action === 'hide') {
+    // A reported private message is the one thing moderators may remove from a private chat.
     const input = {channel: r.channel, messageId: r.messageId, roomId: r.roomId || '', region: r.regionName || r.regionKey || ''};
     try {
       const found = await chatFindMessage(input);
@@ -5905,7 +5913,7 @@ exports.getChatPrefs = functions.https.onCall(async (request) => {
 exports.setChatMute = functions.https.onCall(async (request) => {
   const actor = await chatActor(request);
   const key = String((request.data && request.data.channelKey) || '');
-  if (!/^(regional|announcement):[a-z0-9-]{1,80}$|^national$|^room:[-A-Za-z0-9_]{8,40}$/.test(key)) throw chatErr('invalid-argument', 'Invalid channel');
+  if (!/^(regional|announcement):[a-z0-9-]{1,80}$|^national$|^room:[-A-Za-z0-9_]{8,40}$|^dm:[A-Za-z0-9-]{6,128}__[A-Za-z0-9-]{6,128}$/.test(key)) throw chatErr('invalid-argument', 'Invalid channel');
   const muted = request.data && request.data.muted === true;
   await admin.firestore().collection('chat_prefs').doc(actor.uid).set({
     muted: muted ? admin.firestore.FieldValue.arrayUnion(key) : admin.firestore.FieldValue.arrayRemove(key)
@@ -5915,10 +5923,13 @@ exports.setChatMute = functions.https.onCall(async (request) => {
 
 // ---- push delivery ----
 function chatPreview(m) {
+  if (m.call === 'voice') return 'Started a voice call. Tap to join.';
+  if (m.call === 'video') return 'Started a video call. Tap to join.';
   if (m.text) return String(m.text).slice(0, 110);
   const t = String(m.fileType || '');
   if (t.startsWith('image/')) return 'Sent a photo';
   if (t.startsWith('audio/')) return 'Sent a voice note';
+  if (t.startsWith('video/')) return 'Sent a video';
   return 'Sent a file';
 }
 
@@ -5981,6 +5992,16 @@ exports.notifyChatMessage = functions.https.onCall(async (request) => {
     const snap = await db.collection('chat_push_tokens').where('executive', '==', true).get();
     await chatSendPush({tokenDocs: snap.docs, channelKey: 'national', senderUid: actor.uid,
       title: 'National chat · ' + (m.senderName || 'Executive'), body: chatPreview(m), link: '/member-dashboard/regional-chat.html?c=national'});
+  } else if (input.channel === 'direct') {
+    const other = input.roomId.split('__').find((u) => u !== actor.uid);
+    const rtdb = admin.database();
+    if ((await rtdb.ref('dm/' + input.roomId + '/meta/blocked').once('value')).exists()) return {success: true, skipped: 'blocked'};
+    // Same time as the message, so reading it clears the unread mark.
+    const stamp = {updatedAt: Number(m.timestamp), lastFrom: actor.uid};
+    await Promise.all([actor.uid, other].map((u) => rtdb.ref('user-dm/' + u + '/' + input.roomId).update(stamp)));
+    const snap = await db.collection('chat_push_tokens').where('uid', '==', other).get();
+    await chatSendPush({tokenDocs: snap.docs, channelKey: 'dm:' + input.roomId, senderUid: actor.uid,
+      title: m.senderName || 'AMCAG member', body: chatPreview(m), link: '/member-dashboard/regional-chat.html?dm=' + input.roomId});
   } else {
     const room = await chatLoadRoom(input.roomId);
     const members = (room.memberUids || []).filter((u) => u !== actor.uid);
@@ -5992,6 +6013,48 @@ exports.notifyChatMessage = functions.https.onCall(async (request) => {
     await chatSendPush({tokenDocs: docs, channelKey: 'room:' + input.roomId, senderUid: actor.uid,
       title: room.name + ' · ' + (m.senderName || 'Member'), body: chatPreview(m), link: '/member-dashboard/regional-chat.html?room=' + input.roomId});
   }
+  return {success: true};
+});
+
+// ---- private one-to-one chats ----
+// Any active member can find another by name. Only name and region are returned.
+let chatDirectoryCache = {at: 0, list: []};
+exports.listChatDirectory = functions.https.onCall(async (request) => {
+  const actor = await chatActor(request);
+  if (Date.now() - chatDirectoryCache.at > 5 * 60 * 1000) {
+    const snap = await admin.firestore().collection('users').where('status', 'in', ['active', 'approved']).get();
+    const list = snap.docs.map((doc) => {
+      const u = doc.data();
+      return {uid: doc.id, name: u.fullName || u.name || 'Member', region: chatRegionRaw(u)};
+    }).sort((a, b) => a.name.localeCompare(b.name));
+    chatDirectoryCache = {at: Date.now(), list};
+  }
+  return {members: chatDirectoryCache.list.filter((m) => m.uid !== actor.uid)};
+});
+
+exports.openDirectChat = functions.https.onCall(async (request) => {
+  const actor = await chatActor(request);
+  const otherUid = String((request.data && request.data.uid) || '');
+  const threadId = [actor.uid, otherUid].sort().join('__');
+  if (otherUid === actor.uid || !CHAT_THREAD_RE.test(threadId)) throw chatErr('invalid-argument', 'Choose another member');
+  const snap = await admin.firestore().collection('users').doc(otherUid).get();
+  const other = snap.exists ? snap.data() : null;
+  if (!other || !['active', 'approved'].includes(String(other.status || '').toLowerCase())) throw chatErr('not-found', 'That member is not available');
+  const otherName = other.fullName || other.name || 'Member';
+  const rtdb = admin.database();
+  await rtdb.ref('dm/' + threadId + '/meta/members').update({[actor.uid]: true, [otherUid]: true});
+  await rtdb.ref('user-dm/' + actor.uid + '/' + threadId).update({with: otherUid, name: otherName});
+  await rtdb.ref('user-dm/' + otherUid + '/' + threadId).update({with: actor.uid, name: actor.name});
+  return {threadId, name: otherName};
+});
+
+exports.setDirectBlock = functions.https.onCall(async (request) => {
+  const actor = await chatActor(request);
+  const threadId = String((request.data && request.data.threadId) || '');
+  if (!CHAT_THREAD_RE.test(threadId) || !threadId.split('__').includes(actor.uid)) throw chatErr('permission-denied', 'No access to this chat');
+  const blocked = request.data && request.data.blocked === true;
+  // Each person can only add or remove their own block.
+  await admin.database().ref('dm/' + threadId + '/meta/blocked/' + actor.uid).set(blocked ? true : null);
   return {success: true};
 });
 

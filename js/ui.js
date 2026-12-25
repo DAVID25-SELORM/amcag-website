@@ -1019,7 +1019,7 @@ const UIModule = (function() {
     try {
       if (getDashboardNavItems(normalizePath(window.location.pathname)).length && !window.__amcagChatBadge) {
         const badge = document.createElement('script');
-        badge.src = '/js/chat-badge.js?v=20261116-1';
+        badge.src = '/js/chat-badge.js?v=20261225-1';
         badge.async = true;
         document.head.appendChild(badge);
       }

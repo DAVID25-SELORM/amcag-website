@@ -16,7 +16,7 @@
     regions: [], view: { raw: '', key: '', label: '' },
     channels: [], rooms: [], store: {}, active: '', muted: {}, seen: {},
     reply: null, pending: null, sending: false, rec: null, reportBadge: 0,
-    renderQueued: false, modView: false, readMarked: {}
+    renderQueued: false, modView: false, readMarked: {}, search: '', directs: [], blocked: {}, listed: false
   };
 
   function $(id) { return document.getElementById(id); }
@@ -119,7 +119,7 @@
       canPost: same, canReact: same, canMod: S.oversight || (S.role === 'regional_executive' && same),
       region: v.raw || v.label, regionKey: v.key, muteKey: 'regional:' + v.key, upload: { region: v.key, type: 'group' },
       readOnlyWhy: v.key && !same ? 'You are viewing ' + v.label + ' in read-only mode. You can still moderate and post announcements.' : '',
-      privacy: 'Your regional executives, the national president, the national PRO and the super admin can view and moderate this chat. There are no private messages on AMCAG.'
+      privacy: 'Your regional executives, the national president, the national PRO and the super admin can view and moderate this chat.'
     });
     chs.push({
       id: 'announcement', kind: 'announcement', icon: '📢', name: 'Announcements', sub: (v.label || 'Regional') + ' official updates',
@@ -156,7 +156,18 @@
     };
   }
 
-  function allChannels() { return S.channels.concat(S.rooms.map(roomChannel)); }
+  function directChannel(d) {
+    var blocked = !!S.blocked[d.id];
+    var mine = blocked && S.blocked[d.id][S.uid];
+    return {
+      id: 'dm:' + d.id, kind: 'direct', threadId: d.id, icon: '👤', name: d.name || 'Member', sub: 'Private chat',
+      desc: 'Private chat between you and ' + (d.name || 'this member') + '.', paths: ['dm/' + d.id + '/messages'], idField: 'senderId',
+      canPost: !blocked, canReact: !blocked, canMod: false, blockedByMe: !!mine, region: '', regionKey: '', muteKey: 'dm:' + d.id,
+      upload: { dm: d.id }, readOnlyWhy: !blocked ? '' : mine ? 'You blocked this chat. Unblock to send messages.' : 'You cannot send messages in this chat.',
+      privacy: 'Only the two of you can read this chat in AMCAG. If either of you reports a message, moderators see that message. It is not end-to-end encrypted.'
+    };
+  }
+  function allChannels() { return S.channels.concat(S.rooms.map(roomChannel), S.directs.map(directChannel)); }
   function chById(id) { return allChannels().filter(function (c) { return c.id === id; })[0] || null; }
 
   // ---------------------------------------------------------------- message store + listeners
@@ -195,7 +206,7 @@
       q.once('value').then(function (snap) { st.loaded++; st.ready = true; if (snap.numChildren() < PAGE) st.hasMore = st.hasMore && false; scheduleRender(); }, errCb);
     });
     if (!ch.paths.length) st.loaded = st.expected = 0;
-    ensureSeen(ch.muteKey);
+    if (ch.kind !== 'direct') ensureSeen(ch.muteKey); // an unopened private chat stays unread
   }
 
   function sortedMsgs(ch) {
@@ -290,6 +301,8 @@
   }
   function renderSidebar() {
     $('channel-list').innerHTML = S.channels.map(tabHtml).join('');
+    $('direct-list').innerHTML = S.directs.map(directChannel).map(tabHtml).join('') +
+      '<div class="chat-tab new-room-tab" id="new-dm-tab" role="button" tabindex="0"><span class="chat-tab-icon">✉️</span><div class="chat-tab-body"><div class="chat-tab-name">New message</div><div class="chat-tab-sub">Chat privately</div></div></div>';
     var rooms = S.rooms.map(roomChannel);
     $('room-list').innerHTML = (rooms.length ? rooms.map(tabHtml).join('') : '<div class="no-rooms" style="font-size:var(--text-sm);color:var(--text-secondary);padding:4px 2px;">No rooms yet.</div>') +
       (S.isExec ? '<div class="chat-tab new-room-tab" id="new-room-tab" role="button" tabindex="0"><span class="chat-tab-icon">➕</span><div class="chat-tab-body"><div class="chat-tab-name">New room</div><div class="chat-tab-sub">Committee, youth, women…</div></div></div>' : '');
@@ -310,6 +323,7 @@
     if (!url) return '';
     var type = String(m.fileType || '');
     if (type.indexOf('image/') === 0) return '<div class="message-attachment"><img src="' + esc(url) + '" alt="' + esc(m.fileName || 'Photo') + '" loading="lazy" data-act="open-file" data-url="' + esc(url) + '"></div>';
+    if (type.indexOf('video/') === 0) return '<div class="message-attachment"><video controls preload="metadata" playsinline src="' + esc(url) + '"></video></div>';
     if (type.indexOf('audio/') === 0) return '<div class="message-attachment"><audio controls preload="none" src="' + esc(url) + '"></audio></div>';
     return '<div class="message-attachment"><a class="file-chip" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">📎 ' + esc(m.fileName || 'Attachment') + '</a></div>';
   }
@@ -327,6 +341,7 @@
 
   function readReceipt(m, ch) {
     if (authorOf(m) !== S.uid || ch.kind === 'announcement') return '';
+    if (ch.kind === 'direct') return '<div class="message-read-receipt">' + (Object.keys(m.readBy || {}).length ? 'Seen' : 'Sent') + '</div>';
     var n = Object.keys(m.readBy || {}).filter(function (u) { return u !== S.uid; }).length;
     return '<div class="message-read-receipt">' + (n ? 'Seen by ' + n + (n === 1 ? ' person' : ' people') : 'Delivered') + '</div>';
   }
@@ -349,7 +364,8 @@
     } else if (m.deleted) {
       body = '<div class="message-removed">This message was deleted</div>';
     } else {
-      body = replyQuoteHtml(m) + (m.text ? '<div class="' + (ch.kind === 'announcement' ? 'announcement-content' : 'message-text') + '">' + linkify(m.text) + (m.editedAt ? ' <span class="edited-tag">(edited)</span>' : '') + '</div>' : '') + attachmentHtml(m);
+      var card = callCardHtml(m);
+      body = (m.forwarded ? '<div class="forwarded-tag">↪ Forwarded</div>' : '') + replyQuoteHtml(m) + (card || (m.text ? '<div class="' + (ch.kind === 'announcement' ? 'announcement-content' : 'message-text') + '">' + linkify(m.text) + (m.editedAt ? ' <span class="edited-tag">(edited)</span>' : '') + '</div>' : '')) + attachmentHtml(m);
     }
     var removed = m.hidden || m.deleted;
     if (ch.kind === 'announcement') {
@@ -394,7 +410,7 @@
     var st = storeFor(ch);
     var nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 140;
     var firstFill = !list.children.length;
-    var msgs = sortedMsgs(ch);
+    var all = sortedMsgs(ch), msgs = all.filter(matchesSearch);
     var items = [], lastDay = '';
     msgs.forEach(function (m) {
       var d = dayKey(m.timestamp);
@@ -406,7 +422,7 @@
     var empty = $('empty-state');
     var loading = st.loaded < st.expected;
     if (!msgs.length && !loading) {
-      var info = st.error ? ['⚠️', 'Cannot open this conversation', st.error] :
+      var info = S.search && all.length ? ['🔍', 'No matches', 'Load earlier messages to search further back.'] : st.error ? ['⚠️', 'Cannot open this conversation', st.error] :
         (!ch.paths.length ? ['🔒', ch.kind === 'room' ? 'You are not a member of this room' : 'No region assigned', ch.kind === 'room' ? 'Ask the room organiser to add you.' : 'Ask an administrator to assign your region.'] :
           ch.kind === 'announcement' ? ['📢', 'No announcements yet', 'Executives will post official updates here'] : ['💬', 'No messages yet', ch.canPost ? 'Say hello 👋' : 'Nothing has been posted yet']);
       empty.innerHTML = '<div class="empty-icon">' + info[0] + '</div><h3>' + esc(info[1]) + '</h3><p>' + esc(info[2]) + '</p>';
@@ -415,8 +431,8 @@
       empty.innerHTML = '<p>Loading…</p>'; empty.style.display = 'flex';
     } else empty.style.display = 'none';
 
-    $('load-more').style.display = msgs.length >= PAGE && st.hasMore !== false ? 'block' : 'none';
-    renderPinned(ch, msgs);
+    $('load-more').style.display = all.length >= PAGE && st.hasMore !== false ? 'block' : 'none';
+    renderPinned(ch, all);
     if (firstFill || nearBottom || S.stickBottom) { box.scrollTop = box.scrollHeight; S.stickBottom = false; }
   }
 
@@ -431,8 +447,11 @@
 
   function renderHeader(ch) {
     var btns = '';
+    if (ch.canPost && ch.kind !== 'announcement') btns += '<button class="hdr-btn" data-call="voice" title="Voice call">📞<span class="hl"> Voice call</span></button><button class="hdr-btn" data-call="video" title="Video call">🎥<span class="hl"> Video call</span></button>';
+    if (ch.kind === 'direct') btns += '<button class="hdr-btn" id="btn-block">🚫 ' + (ch.blockedByMe ? 'Unblock' : 'Block') + '</button>';
+    btns += '<button class="hdr-btn" id="btn-search" title="Search">🔍<span class="hl"> Search</span></button>';
     if (pushSupported()) btns += '<button class="hdr-btn" id="btn-push" style="display:none;">🔔 Turn on notifications</button>';
-    btns += '<button class="hdr-btn" id="btn-mute">' + (S.muted[ch.muteKey] ? '🔔 Unmute' : '🔕 Mute') + '</button>';
+    btns += '<button class="hdr-btn" id="btn-mute" title="' + (S.muted[ch.muteKey] ? 'Unmute' : 'Mute') + '">' + (S.muted[ch.muteKey] ? '🔔<span class="hl"> Unmute</span>' : '🔕<span class="hl"> Mute</span>') + '</button>';
     if (ch.kind === 'room') {
       if (ch.canManage) btns += '<button class="hdr-btn" id="btn-manage">⚙ Manage room</button>';
       if (ch.room.isMember && ch.room.createdBy !== S.uid) btns += '<button class="hdr-btn" id="btn-leave">Leave</button>';
@@ -456,7 +475,7 @@
     var viewing = ch.kind === 'announcement' && ch.regionKey && ch.regionKey !== S.ownKey ? '<div class="composer-note" style="padding:0 0 6px;text-align:left;">Posting to <b>' + esc(S.view.label) + '</b> as ' + esc(roleLabel(S.role) || 'executive') + '</div>' : '';
     c.innerHTML = viewing + '<div id="reply-slot"></div><div id="pending-slot"></div>' +
       '<div class="chat-input-wrapper"><textarea id="msg-input" class="chat-input" rows="1" maxlength="' + MAX_TEXT + '" placeholder="' + (ch.kind === 'announcement' ? 'Write an announcement…' : 'Type a message…') + '"></textarea>' +
-      '<div class="chat-actions"><input type="file" id="file-input" style="display:none" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx">' +
+      '<div class="chat-actions"><input type="file" id="file-input" style="display:none" accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt">' +
       '<button class="chat-action-btn" id="btn-attach" title="Attach photo or file">📎</button>' +
       '<button class="chat-action-btn" id="btn-mic" title="Record a voice note">🎤</button>' +
       '<button class="chat-action-btn chat-send-btn" id="btn-send" title="Send">➤</button></div></div>';
@@ -464,6 +483,8 @@
     input.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
     });
+    input.addEventListener('input', function () { if (input.value.trim()) sayTyping(); else stopTyping(); });
+    input.addEventListener('blur', stopTyping);
     input.addEventListener('input', function () { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 150) + 'px'; });
     $('btn-send').onclick = send;
     $('btn-attach').onclick = function () { $('file-input').click(); };
@@ -485,7 +506,7 @@
     if (!slot) return;
     var p = S.pending;
     if (!p) { slot.innerHTML = ''; return; }
-    var preview = p.type.indexOf('image/') === 0 ? '<img src="' + esc(p.preview) + '" alt="">' : p.type.indexOf('audio/') === 0 ? '<audio controls src="' + esc(p.preview) + '"></audio>' : '📎';
+    var preview = p.type.indexOf('image/') === 0 ? '<img src="' + esc(p.preview) + '" alt="">' : p.type.indexOf('audio/') === 0 ? '<audio controls src="' + esc(p.preview) + '"></audio>' : p.type.indexOf('video/') === 0 ? '🎬' : '📎';
     slot.innerHTML = '<div class="pending-file">' + preview + '<span class="pf-name">' + esc(p.name) + ' (' + Math.max(1, Math.round(p.blob.size / 1024)) + ' KB)</span><button class="x-btn" id="pending-x" title="Remove">✕</button></div>';
     $('pending-x').onclick = clearPending;
   }
@@ -517,7 +538,7 @@
   }
 
   function pickFile(file) {
-    if (file.size > 25 * 1024 * 1024) { toast('That file is too large. Choose one under 10 MB.', 'error'); return; }
+    if (file.size > 25 * 1024 * 1024 || (file.type.indexOf('image/') !== 0 && file.size > 10 * 1024 * 1024)) { toast('That file is too large. Choose one under 10 MB.', 'error'); return; }
     compressImage(file).then(function (blob) {
       if (blob.size > 10 * 1024 * 1024) { toast('File size must be less than 10MB', 'error'); return; }
       var name = file.name || blob.name || 'file';
@@ -564,18 +585,154 @@
 
   function uploadFile(p, ch) {
     var safe = String(p.name).replace(/[^A-Za-z0-9._-]+/g, '_').slice(-80);
-    var path = 'chat-attachments/' + ch.upload.region + '/' + ch.upload.type + '/' + Date.now() + '_' + safe;
+    var folder = ch.upload.dm ? 'dm-attachments/' + ch.upload.dm : 'chat-attachments/' + ch.upload.region + '/' + ch.upload.type;
+    var path = folder + '/' + Date.now() + '_' + safe;
     var ref = firebase.storage().ref(path);
     return ref.put(p.blob, { contentType: p.type }).then(function () { return ref.getDownloadURL(); }).then(function (url) {
       return { url: url, name: p.name, type: p.type, duration: p.duration || 0 };
     });
   }
 
+  // ---------------------------------------------------------------- group calls
+  // Calls run on the public Jitsi server in their own tab. The room name is random so it cannot be guessed.
+  var CALL_RE = /https:\/\/meet\.jit\.si\/AMCAG-[a-z0-9]{20,40}/;
+  var CALL_OPEN_MS = 2 * 60 * 60 * 1000;
+  function callRoomId() {
+    var bytes = new Uint8Array(16);
+    window.crypto.getRandomValues(bytes);
+    return Array.prototype.map.call(bytes, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+  }
+  function callJoinUrl(url, kind) { return url + (kind === 'voice' ? '#config.startWithVideoMuted=true' : ''); }
+  function callCardHtml(m) {
+    var found = m.call && String(m.text || '').match(CALL_RE);
+    if (!found) return '';
+    var voice = m.call === 'voice';
+    var open = Date.now() - (m.timestamp || 0) < CALL_OPEN_MS;
+    return '<div class="call-card"><span>' + (voice ? '📞 Voice call' : '🎥 Video call') + '</span>' +
+      (open ? '<a class="call-join" href="' + esc(callJoinUrl(found[0], m.call)) + '" target="_blank" rel="noopener noreferrer">Join call</a>' : '<small>Call ended</small>') + '</div>';
+  }
+  function startCall(kind) {
+    var ch = chById(S.active);
+    if (!ch || !ch.canPost || ch.kind === 'announcement') return;
+    var label = kind === 'voice' ? 'voice' : 'video';
+    confirmBox('Start a ' + label + ' call?', (ch.kind === 'direct' ? ch.name + ' will be notified. ' : 'Everyone in ' + ch.name + ' will be notified. ') + 'The call opens in a new tab. The person who starts it may need to sign in to Jitsi with Google, GitHub or Facebook. Calls can run for up to 95 minutes.', 'Start call').then(function (ok) {
+      if (!ok) return;
+      var url = 'https://meet.jit.si/AMCAG-' + callRoomId();
+      var tab = window.open(callJoinUrl(url, kind), '_blank'); // opened inside the click so it is not blocked
+      if (tab) tab.opener = null;
+      var msg = newMessage(ch);
+      msg.call = kind;
+      msg.text = (kind === 'voice' ? '📞 Voice call' : '🎥 Video call') + ' started. Join: ' + url;
+      postMessage(ch, msg).then(function () { S.stickBottom = true; })
+        .catch(function (e) { toast('Could not announce the call: ' + errText(e), 'error'); });
+    });
+  }
+
+  // ---------------------------------------------------------------- typing indicator
+  var typing = { ref: null, mine: null, people: {}, sentAt: 0, timer: null };
+  function typingBase(ch) {
+    if (!ch || ch.kind === 'announcement' || !ch.paths.length) return '';
+    return writePathOf(ch).replace(/\/messages$/, '/typing');
+  }
+  function watchTyping(ch) {
+    stopTyping();
+    if (typing.ref) typing.ref.off();
+    clearInterval(typing.timer);
+    typing.ref = null; typing.mine = null; typing.people = {}; typing.sentAt = 0;
+    renderTyping();
+    var path = typingBase(ch);
+    if (!path) return;
+    typing.ref = firebase.database().ref(path);
+    if (ch.canPost) typing.mine = typing.ref.child(S.uid);
+    var put = function (snap) {
+      if (snap.key === S.uid) return;
+      var v = snap.val() || {};
+      typing.people[snap.key] = { name: String(v.name || 'Someone'), until: Date.now() + 6000 };
+      renderTyping();
+    };
+    var ignore = function () { /* typing is optional */ };
+    typing.ref.on('child_added', put, ignore);
+    typing.ref.on('child_changed', put, ignore);
+    typing.ref.on('child_removed', function (snap) { delete typing.people[snap.key]; renderTyping(); }, ignore);
+    typing.timer = setInterval(renderTyping, 2000);
+  }
+  function sayTyping() {
+    if (!typing.mine || Date.now() - typing.sentAt < 3000) return;
+    typing.sentAt = Date.now();
+    typing.mine.onDisconnect().remove();
+    typing.mine.set({ name: S.name.slice(0, 80), at: firebase.database.ServerValue.TIMESTAMP }).catch(function () { /* optional */ });
+  }
+  function stopTyping() {
+    if (!typing.mine || !typing.sentAt) return;
+    typing.sentAt = 0;
+    typing.mine.remove().catch(function () { /* optional */ });
+  }
+  function renderTyping() {
+    var el = $('typing-line');
+    if (!el) return;
+    var names = Object.keys(typing.people).filter(function (u) { return typing.people[u].until > Date.now(); }).map(function (u) { return typing.people[u].name.split(/\s+/)[0]; });
+    el.textContent = !names.length ? '' : names.length === 1 ? names[0] + ' is typing…' : names.length === 2 ? names[0] + ' and ' + names[1] + ' are typing…' : 'Several people are typing…';
+  }
+
+  // ---------------------------------------------------------------- search and forward
+  function matchesSearch(m) {
+    if (!S.search) return true;
+    if (m.hidden || m.deleted) return false;
+    return [m.text, m.fileName, m.senderName, m.authorName].join(' ').toLowerCase().indexOf(S.search) >= 0;
+  }
+  function toggleSearch(show) {
+    var bar = $('search-bar'), input = $('search-input');
+    var open = show === undefined ? bar.style.display === 'none' : show;
+    bar.style.display = open ? 'flex' : 'none';
+    S.search = ''; input.value = '';
+    if (open) input.focus();
+    var ch = chById(S.active);
+    if (ch) { S.stickBottom = true; renderMessages(ch); }
+  }
+  function showForward(m) {
+    var targets = allChannels().filter(function (c) { return c.canPost && c.id !== S.active && c.kind !== 'announcement'; });
+    if (!targets.length) { toast('There is no other chat you can post in yet.', 'info'); return; }
+    var box = openModal('<h3>Forward message</h3><div class="picker-list">' + targets.map(function (c) {
+      return '<button class="pop-item fwd-item" data-to="' + esc(c.id) + '">' + c.icon + ' ' + esc(c.name) + '</button>';
+    }).join('') + '</div><div class="modal-actions"><button class="btn btn-outline" id="fwd-cancel">Cancel</button></div>');
+    box.querySelector('#fwd-cancel').onclick = function () { closeModal(box); };
+    box.querySelector('.picker-list').onclick = function (e) {
+      var t = e.target.closest('[data-to]'); if (!t) return;
+      var to = chById(t.getAttribute('data-to')); if (!to) return;
+      closeModal(box);
+      var msg = newMessage(to);
+      ['text', 'fileUrl', 'fileName', 'fileType', 'fileDuration'].forEach(function (k) { if (m[k]) msg[k] = m[k]; });
+      msg.forwarded = true;
+      postMessage(to, msg).then(function () { toast('Forwarded to ' + to.name + '.', 'success'); })
+        .catch(function (e) { toast('Could not forward: ' + errText(e), 'error'); });
+    };
+  }
+
   // ---------------------------------------------------------------- sending
   function writePathOf(ch) {
     if (ch.kind === 'national') return 'national-chat/messages';
     if (ch.kind === 'room') return 'chat-rooms/' + ch.roomId + '/messages';
+    if (ch.kind === 'direct') return 'dm/' + ch.threadId + '/messages';
     return ch.paths[0];
+  }
+  function newMessage(ch) {
+    var ann = ch.kind === 'announcement';
+    var idf = ann ? 'author' : 'sender';
+    var msg = {};
+    msg[idf + 'Id'] = S.uid;
+    msg[idf + 'Name'] = S.name;
+    if (S.photo) msg[idf + 'Photo'] = S.photo;
+    msg[idf + 'Role'] = S.role;
+    msg.timestamp = firebase.database.ServerValue.TIMESTAMP;
+    if (ch.kind === 'regional' || ann) { msg.region = ch.regionKey; msg.regionName = S.view.label; }
+    return msg;
+  }
+  function postMessage(ch, msg) {
+    var ref = firebase.database().ref(writePathOf(ch)).push();
+    return ref.set(msg).then(function () {
+      // Ask the server to push-notify the others (best effort; the message is already posted).
+      call('notifyChatMessage', chanArgs(ch, { id: ref.key })).catch(function (e) { console.warn('[chat] push not sent', e && e.message); });
+    });
   }
 
   function send() {
@@ -590,25 +747,14 @@
     var btn = $('btn-send'); btn.disabled = true;
     var up = file ? uploadFile(file, ch) : Promise.resolve(null);
     up.then(function (f) {
-      var ann = ch.kind === 'announcement';
-      var idf = ann ? 'author' : 'sender';
-      var msg = {};
-      msg[idf + 'Id'] = S.uid;
-      msg[idf + 'Name'] = S.name;
-      if (S.photo) msg[idf + 'Photo'] = S.photo;
-      msg[idf + 'Role'] = S.role;
-      msg.timestamp = firebase.database.ServerValue.TIMESTAMP;
-      if (ch.kind === 'regional' || ann) { msg.region = ch.regionKey; msg.regionName = S.view.label; }
+      var msg = newMessage(ch);
       if (text) msg.text = text;
       if (f) { msg.fileUrl = f.url; msg.fileName = f.name; msg.fileType = f.type; if (f.duration) msg.fileDuration = f.duration; }
-      if (S.reply && !ann) msg.replyTo = { id: S.reply.id, name: S.reply.name, snippet: S.reply.snippet };
-      return firebase.database().ref(writePathOf(ch)).push(msg);
-    }).then(function (ref) {
-      // Ask the server to push-notify the others (best effort; the message is already posted).
-      call('notifyChatMessage', chanArgs(ch, { id: ref.key })).catch(function (e) { console.warn('[chat] push not sent', e && e.message); });
+      if (S.reply && ch.kind !== 'announcement') msg.replyTo = { id: S.reply.id, name: S.reply.name, snippet: S.reply.snippet };
+      return postMessage(ch, msg);
     }).then(function () {
       input.value = ''; input.style.height = 'auto';
-      S.reply = null; renderReply(); clearPending();
+      S.reply = null; renderReply(); clearPending(); stopTyping();
       S.stickBottom = true;
       if (ch.kind === 'announcement') toast('Announcement posted.', 'success');
     }).catch(function (e) {
@@ -634,13 +780,14 @@
     if (!removed && ch.canReact) items.push('<div class="emoji-row">' + EMOJIS.map(function (e) { return '<button data-pa="react" data-emoji="' + esc(e) + '">' + e + '</button>'; }).join('') + '</div>');
     if (!removed && ch.canPost && ch.kind !== 'announcement') items.push('<button class="pop-item" data-pa="reply">↩ Reply</button>');
     if (!removed && m.text) items.push('<button class="pop-item" data-pa="copy">⧉ Copy text</button>');
+    if (!removed && !m.call && m.system !== true && ch.kind !== 'national') items.push('<button class="pop-item" data-pa="forward">↪ Forward</button>');
     var fresh = Date.now() - (m.timestamp || 0) <= EDIT_WINDOW_MS;
-    if (!removed && own && fresh && m.text) items.push('<button class="pop-item" data-pa="edit">✏️ Edit</button>');
+    if (!removed && own && fresh && m.text && !m.call) items.push('<button class="pop-item" data-pa="edit">✏️ Edit</button>');
     if (!removed && own && fresh) items.push('<button class="pop-item danger" data-pa="delete">🗑 Delete</button>');
     if (ch.kind === 'announcement' && ch.canMod && !removed) items.push('<button class="pop-item" data-pa="pin">' + (m.pinned ? '📌 Unpin' : '📌 Pin to top') + '</button>');
     if (ch.canMod && !m.hidden && !m.deleted && m.system !== true) items.push('<button class="pop-item danger" data-pa="hide">🚫 Hide message</button>');
     if (ch.canMod && m.hidden && (S.oversight || m.hiddenBy === S.uid)) items.push('<button class="pop-item" data-pa="restore">↺ Restore message</button>');
-    if (!own && !removed && m.system !== true && (ch.canReact || S.oversight)) items.push('<button class="pop-item danger" data-pa="report">⚑ Report</button>');
+    if (!own && !removed && m.system !== true && (ch.canReact || ch.kind === 'direct' || S.oversight)) items.push('<button class="pop-item danger" data-pa="report">⚑ Report</button>');
     if (!items.length) return;
     var pop = document.createElement('div');
     pop.className = 'msg-popup';
@@ -662,6 +809,7 @@
   function chanArgs(ch, m) {
     var a = { channel: ch.kind, messageId: m.id };
     if (ch.kind === 'room') a.roomId = ch.roomId;
+    if (ch.kind === 'direct') a.roomId = ch.threadId;
     if (ch.kind === 'regional' || ch.kind === 'announcement') a.region = ch.region || ch.regionKey;
     return a;
   }
@@ -683,6 +831,7 @@
       renderReply(); var i = $('msg-input'); if (i) i.focus(); return;
     }
     if (a === 'copy') { try { navigator.clipboard.writeText(m.text || ''); toast('Copied.', 'success'); } catch (e) { /* ignore */ } return; }
+    if (a === 'forward') return showForward(m);
     if (a === 'edit') {
       return askText({ title: 'Edit message', label: 'Message', value: m.text, multiline: true, max: MAX_TEXT, ok: 'Save' }).then(function (v) {
         if (v === null) return;
@@ -757,14 +906,16 @@
     $('pinned-bar').style.display = '';
     $('notice-bar').style.display = '';
     $('msg-list').innerHTML = '';
+    S.search = ''; $('search-bar').style.display = 'none'; $('search-input').value = '';
     renderHeader(ch);
     renderComposer(ch);
+    watchTyping(ch);
     var st = S.store[ch.id];
     if (!st) attach(ch);
     S.stickBottom = true;
     renderAll();
     var url = new URL(window.location.href); url.searchParams.delete('view');
-    try { history.replaceState(null, '', url.pathname + (ch.kind === 'room' ? '?room=' + ch.roomId : ch.kind === 'regional' ? '' : '?c=' + ch.kind)); } catch (e) { /* ignore */ }
+    try { history.replaceState(null, '', url.pathname + (ch.kind === 'room' ? '?room=' + ch.roomId : ch.kind === 'direct' ? '?dm=' + ch.threadId : ch.kind === 'regional' ? '' : '?c=' + ch.kind)); } catch (e) { /* ignore */ }
   }
 
   // ---------------------------------------------------------------- moderation view
@@ -773,6 +924,8 @@
     tab = tab || 'open';
     closePopup();
     $('chat-messages').style.display = 'none';
+    $('search-bar').style.display = 'none';
+    watchTyping(null);
     $('composer').style.display = 'none';
     $('pinned-bar').style.display = 'none';
     $('notice-bar').style.display = 'none';
@@ -806,7 +959,7 @@
     call('listChatReports', { status: tab }).then(function (r) {
       if (tab === 'open') { S.reportBadge = r.reports.length; renderSidebar(); }
       body().innerHTML = r.reports.length ? r.reports.map(function (x) {
-        var where = x.channel === 'room' ? 'Room' : x.channel === 'announcement' ? 'Announcements' : x.channel === 'national' ? 'National chat' : 'Regional chat';
+        var where = x.channel === 'direct' ? 'Private message (reported)' : x.channel === 'room' ? 'Room' : x.channel === 'announcement' ? 'Announcements' : x.channel === 'national' ? 'National chat' : 'Regional chat';
         return '<div class="mod-card"><b>' + esc(where) + (x.regionName ? ' · ' + esc(titleCase(x.regionName)) : '') + '</b> <small style="color:var(--text-secondary);">' + esc(new Date(x.createdAt).toLocaleString('en-GB')) + '</small>' +
           '<div class="snap"><b>' + esc(x.senderName || 'Member') + ':</b> ' + esc(x.snapshot && x.snapshot.text ? x.snapshot.text : (x.snapshot && x.snapshot.fileUrl ? '[attachment]' : '[no text]')) + '</div>' +
           '<div style="font-size:var(--text-sm);">Reported by <b>' + esc(x.reportedByName) + '</b>: ' + esc(x.reason) + '</div>' +
@@ -823,7 +976,7 @@
   // ---------------------------------------------------------------- invite
   function showInvite() {
     var link = SITE + '/community.html';
-    var msg = 'Assalamu alaikum / Hello AMCAG members! 👋\n\nOur WhatsApp group is moving to the official AMCAG community chat on our website. It has regional chats, official announcements, photos, voice notes and notifications, all in one safe place.\n\nJoin here: ' + link + '\n\n1. Sign in with your AMCAG account (or register if you are new).\n2. Open Chat & Announcements.\n3. Turn on notifications so you never miss an update.\n\nThank you!';
+    var msg = 'Assalamu alaikum / Hello AMCAG members! 👋\n\nOur WhatsApp group is moving to the official AMCAG community chat on our website. It has regional chats, official announcements, group voice and video calls, photos, voice notes and notifications, all in one place.\n\nJoin here: ' + link + '\n\n1. Sign in with your AMCAG account (or register if you are new).\n2. Open Chat & Announcements.\n3. Turn on notifications so you never miss an update.\n\nThank you!';
     var m = openModal('<h3>Invite members</h3><p style="color:var(--text-secondary);margin:0 0 8px;">Paste this message in your WhatsApp group, then leave the group once everyone has joined.</p><textarea id="inv-text" rows="11" readonly style="width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--border-color);border-radius:8px;font-family:inherit;"></textarea>' +
       '<div class="modal-actions"><button class="btn btn-outline" id="inv-close">Close</button><button class="btn btn-outline" id="inv-copy">Copy message</button><a class="btn btn-primary" id="inv-wa" target="_blank" rel="noopener noreferrer">Share on WhatsApp</a></div>');
     m.querySelector('#inv-text').value = msg;
@@ -947,6 +1100,74 @@
     }).catch(function (e) { console.warn('[chat] rooms unavailable', e && e.message); });
   }
 
+  // ---------------------------------------------------------------- private chats
+  function watchBlocked(id) {
+    firebase.database().ref('dm/' + id + '/meta/blocked').on('value', function (snap) {
+      var v = snap.val(), was = JSON.stringify(S.blocked[id] || null);
+      if (v) S.blocked[id] = v; else delete S.blocked[id];
+      if (was === JSON.stringify(v || null)) return;
+      var ch = chById(S.active);
+      if (ch && ch.threadId === id && !S.modView) { renderHeader(ch); renderComposer(ch); }
+      scheduleRender();
+    }, function () { /* not available */ });
+  }
+  // Keeps the private chat list live, so a new conversation appears without a reload.
+  function loadDirects() {
+    return new Promise(function (resolve) {
+      firebase.database().ref('user-dm/' + S.uid).on('value', function (snap) {
+        var v = snap.val() || {};
+        S.directs = Object.keys(v).map(function (id) { return { id: id, name: v[id].name, updatedAt: v[id].updatedAt || 0 }; })
+          .sort(function (a, b) { return b.updatedAt - a.updatedAt; });
+        S.directs.forEach(function (d) {
+          var ch = directChannel(d);
+          if (!S.store[ch.id]) { attach(ch); watchBlocked(d.id); }
+        });
+        renderSidebar();
+        resolve();
+      }, function (e) { console.warn('[chat] private chats unavailable', e && e.message); resolve(); });
+    });
+  }
+  function startDirect(uid, name) {
+    return call('openDirectChat', { uid: uid }).then(function (r) {
+      var id = r.threadId;
+      if (!S.directs.some(function (d) { return d.id === id; })) {
+        S.directs.unshift({ id: id, name: r.name || name, updatedAt: Date.now() });
+        attach(directChannel(S.directs[0])); watchBlocked(id);
+      }
+      openChannel('dm:' + id);
+    });
+  }
+  function showNewDirect() {
+    var box = openModal('<h3>New private message</h3><input type="text" id="dm-search" placeholder="Search members by name…" autocomplete="off"><div class="picker-list" id="dm-list"><div class="picker-row">Loading…</div></div><div class="modal-actions"><button class="btn btn-outline" id="dm-cancel">Cancel</button></div>');
+    var input = box.querySelector('#dm-search'), list = box.querySelector('#dm-list'), members = [];
+    function draw() {
+      var q = input.value.trim().toLowerCase();
+      var rows = members.filter(function (m) { return !q || m.name.toLowerCase().indexOf(q) >= 0; }).slice(0, 50);
+      list.innerHTML = rows.length ? rows.map(function (m) {
+        return '<button class="pop-item fwd-item" data-u="' + esc(m.uid) + '">' + esc(m.name) + (m.region ? ' <small>· ' + esc(m.region) + '</small>' : '') + '</button>';
+      }).join('') : '<div class="picker-row">No members found.</div>';
+    }
+    input.oninput = draw;
+    box.querySelector('#dm-cancel').onclick = function () { closeModal(box); };
+    list.onclick = function (e) {
+      var t = e.target.closest('[data-u]'); if (!t) return;
+      t.disabled = true;
+      var uid = t.getAttribute('data-u');
+      var m = members.filter(function (x) { return x.uid === uid; })[0] || {};
+      startDirect(uid, m.name).then(function () { closeModal(box); }).catch(function (er) { t.disabled = false; toast(errText(er), 'error'); });
+    };
+    call('listChatDirectory').then(function (r) { members = r.members || []; draw(); setTimeout(function () { input.focus(); }, 30); })
+      .catch(function (e) { list.innerHTML = '<div class="picker-row">' + esc(errText(e)) + '</div>'; });
+  }
+  function toggleBlock() {
+    var ch = chById(S.active);
+    if (!ch || ch.kind !== 'direct') return;
+    var block = !ch.blockedByMe;
+    confirmBox(block ? 'Block ' + ch.name + '?' : 'Unblock ' + ch.name + '?', block ? 'Neither of you will be able to send messages or start calls here until you unblock.' : 'You will both be able to send messages again, unless they have also blocked you.', block ? 'Block' : 'Unblock').then(function (ok) {
+      if (ok) act('setDirectBlock', { threadId: ch.threadId, blocked: block }, block ? 'Blocked.' : 'Unblocked.');
+    });
+  }
+
   // ---------------------------------------------------------------- push notifications
   function pushSupported() {
     return 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window && window.firebase && firebase.messaging && typeof firebase.messaging.isSupported === 'function' && firebase.messaging.isSupported();
@@ -1038,6 +1259,12 @@
       if (e.target.closest('#tool-invite')) { showInvite(); return; }
       if (e.target.closest('#new-room-btn') || e.target.closest('#new-room-tab')) { showNewRoom(); return; }
       var el = e.target.closest('[data-act]');
+      var callBtn = e.target.closest('[data-call]');
+      if (callBtn) { startCall(callBtn.getAttribute('data-call')); return; }
+      if (e.target.closest('#new-dm-tab') || e.target.closest('#new-dm-btn')) { showNewDirect(); return; }
+      if (e.target.closest('#btn-block')) { toggleBlock(); return; }
+      if (e.target.closest('#btn-search')) { toggleSearch(); return; }
+      if (e.target.closest('#search-close')) { toggleSearch(false); return; }
       if (e.target.closest('#btn-push')) { registerPush(true); return; }
       if (e.target.closest('#btn-mute')) { toggleMute(); return; }
       if (e.target.closest('#btn-manage')) { var c = chById(S.active); if (c) showManageRoom(c); return; }
@@ -1062,6 +1289,10 @@
     });
     document.addEventListener('visibilitychange', function () { var ch = chById(S.active); if (ch && !S.modView) { markSeen(ch); markRead(ch); } });
     window.addEventListener('scroll', closePopup, true);
+    $('search-input').addEventListener('input', function () {
+      S.search = this.value.trim().toLowerCase();
+      var ch = chById(S.active); if (ch) renderMessages(ch);
+    });
     $('region-select').addEventListener('change', function () { changeRegion(this.value); });
   }
 
@@ -1096,14 +1327,16 @@
       $('exec-tools').style.display = S.isExec ? '' : 'none';
       S.channels.forEach(function (c) { if (c.paths.length) attach(c); });
       var q = new URLSearchParams(window.location.search);
+      S.link = q;
       var start = q.get('room') ? 'room:' + q.get('room') : (q.get('c') === 'announcement' || q.get('c') === 'national' ? q.get('c') : 'regional');
       if (start === 'national' && !S.isExec) start = 'regional';
       openChannel(chById(start) ? start : 'regional');
       return call('getChatPrefs').then(function (r) { (r.muted || []).forEach(function (k) { S.muted[k] = true; }); renderSidebar(); }).catch(function () { /* optional */ });
     }).then(function () {
-      return loadRooms().then(function () {
-        var q = new URLSearchParams(window.location.search);
+      return Promise.all([loadRooms(), loadDirects()]).then(function () {
+        var q = S.link;
         if (q.get('room') && chById('room:' + q.get('room'))) openChannel('room:' + q.get('room'));
+        if (q.get('dm') && chById('dm:' + q.get('dm'))) openChannel('dm:' + q.get('dm'));
         if (q.get('view') === 'moderation' && S.isExec) showModeration('open');
       });
     }).then(function () {

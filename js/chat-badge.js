@@ -7,7 +7,7 @@
   if (/regional-chat\.html$/.test(window.location.pathname)) return; // the chat page keeps its own counters
 
   var DB_SDK = 'https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js';
-  var counts = { regional: 0, announcement: 0 };
+  var counts = { regional: 0, announcement: 0, direct: 0 };
 
   function norm(v) { return String(v || '').trim().toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }
 
@@ -33,7 +33,7 @@
   }
 
   function paint() {
-    var total = counts.regional + counts.announcement;
+    var total = counts.regional + counts.announcement + counts.direct;
     var links = document.querySelectorAll('a[href*="regional-chat.html"]');
     Array.prototype.forEach.call(links, function (a) {
       var dot = a.querySelector('.amcag-chat-dot');
@@ -61,6 +61,19 @@
     }, function () { /* no access yet: show nothing */ });
   }
 
+  // One per private chat with something new from the other person.
+  function watchDirect(uid) {
+    firebase.database().ref('user-dm/' + uid).on('value', function (snap) {
+      var seen = seenMap(uid), n = 0;
+      snap.forEach(function (c) {
+        var t = c.val() || {};
+        if (t.lastFrom && t.lastFrom !== uid && (t.updatedAt || 0) > (seen['dm:' + c.key] || 0)) n++;
+      });
+      counts.direct = n;
+      paint();
+    }, function () { /* no access yet: show nothing */ });
+  }
+
   function start(user) {
     var p = user.profile || {};
     var status = String(p.status || '').toLowerCase();
@@ -69,6 +82,7 @@
     if (!key) return;
     loadDatabaseSdk().then(function () {
       watch(user.uid, key, 'regional', 'regional-chats/' + key + '/messages');
+      watchDirect(user.uid);
       watch(user.uid, key, 'announcement', 'regional-announcements/' + key + '/posts');
       setInterval(paint, 1500); // menus re-render after sign-in; keep the badge on the fresh links
     }).catch(function () { /* badge is optional */ });

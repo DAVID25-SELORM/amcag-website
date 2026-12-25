@@ -87,6 +87,13 @@ service firebase.storage {
                       request.resource.contentType.matches('image/.*'); // Only images
     }
     
+    // Private chat attachments: only the two people named in the thread id
+    match /dm-attachments/{threadId}/{allPaths=**} {
+      allow read: if signedIn() && request.auth.uid in threadId.split('__');
+      allow create: if signedIn() && request.auth.uid in threadId.split('__') &&
+                       request.resource.size < 10 * 1024 * 1024; // 10MB limit
+    }
+
     // Chat attachments
     match /chat-attachments/{region}/{chatType}/{allPaths=**} {
       // Read: Authenticated users in the same region or executives
